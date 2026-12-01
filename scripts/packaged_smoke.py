@@ -28,6 +28,14 @@ with tempfile.TemporaryDirectory() as tmp:
     if avatar:
         shutil.copyfile(avatar,Path(tmp)/"AI_Assistant.glb")
         env["VA_DESKTOP_TEST_AVATAR"]="1"
+    tongue=os.getenv("VA_TEST_TONGUE_FILE")
+    if tongue:
+        shutil.copyfile(tongue,Path(tmp)/"Tongue.glb")
+        env["VA_DESKTOP_TEST_TONGUE"]="1"
+    teeth=os.getenv("VA_TEST_TEETH_FILE")
+    if teeth:
+        shutil.copyfile(teeth,Path(tmp)/"Teeth.glb")
+        env["VA_DESKTOP_TEST_TEETH"]="1"
     proc=subprocess.run(args,env=env,timeout=100)
     if not result.is_file():raise RuntimeError(f"Desktop smoke did not report success; exit {proc.returncode}")
     record=json.loads(result.read_text())

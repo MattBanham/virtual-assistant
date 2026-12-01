@@ -100,3 +100,5 @@ Thanks to the maintainers of [llama.cpp](https://github.com/ggml-org/llama.cpp),
 The optional neural brain is hidden by default; toggle **Show neural brain** under Character & audio tools. The setting is stored in the local application data directory, so it persists across desktop restarts and port changes.
 
 See [character rig notes](docs/character-rig.md) for the planned tongue morphs and phoneme timing interface.
+
+The local character preview supports independently timed jaw, lip and tongue coarticulation with audio-energy modulation and an optional fitted dental rig. See the character rig notes for the local asset requirements.

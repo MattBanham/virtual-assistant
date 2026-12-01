@@ -20,7 +20,13 @@ controls.enableDamping = true;
 controls.minDistance = 0.5; // Prevent zooming too close after scaling
 
 // --- VARIABLES ---
-let facePoints; // The main head mesh with morph targets
+let facePoints;
+let tongueMesh = null;
+let tongueOccluder = null;
+const dentalOccluders = new Map();
+let phonemeTimeline = [];
+let speechSegments = [];
+let lastSpeechFrame = 0; // The main head mesh with morph targets
 let allMeshes = []; // Store all meshes for rendering
 const visemeSlider = document.getElementById('visemeSlider');
 let usePointCloud = false; // Render mode: false = wireframe, true = point cloud
@@ -73,6 +79,103 @@ let lastNeuralUpdateTime = performance.now();
 const modelUrl = 'AI_Assistant.glb';
 const characterStatus = document.getElementById("characterStatus");
 
+function loadTongue() {
+    if (!facePoints) return;
+    loader.load("Tongue.glb", gltf => {
+        let source;
+        gltf.scene.traverse(o => {if(o.isMesh && o.name.toLowerCase().includes("tongue")) source=o;});
+        if (!source || !source.morphTargetDictionary) return;
+        const color=0x458f8c;
+        const pointsMaterial=new THREE.PointsMaterial({color,size:.0035,sizeAttenuation:true,transparent:true,opacity:.85});
+        const wireframeMaterial=new THREE.MeshBasicMaterial({color,wireframe:true,transparent:true,opacity:.85});
+        tongueMesh=usePointCloud?new THREE.Points(source.geometry,pointsMaterial):new THREE.Mesh(source.geometry,wireframeMaterial);
+        tongueMesh.name="Tongue";
+        tongueMesh.morphTargetDictionary={...source.morphTargetDictionary};
+        tongueMesh.morphTargetInfluences=source.morphTargetInfluences.slice();
+        tongueMesh.userData={isTongue:true,pointsMaterial,wireframeMaterial};
+        tongueMesh.renderOrder=13;
+        tongueMesh.visible=false;
+        tongueMesh.frustumCulled=false;
+        allMeshes.push(tongueMesh);
+        scene.add(tongueMesh);
+        ensureMouthOccluder();
+        syncTongueTransform();
+        document.getElementById("tongueStatus").textContent="Tongue rig ready";
+        window.__tongueRigReady=true;
+    },undefined,()=>{document.getElementById("tongueStatus").textContent="No fitted tongue installed";});
+}
+function ensureMouthOccluder(){
+    if(tongueOccluder||!facePoints)return;
+    tongueOccluder=new THREE.Mesh(facePoints.geometry,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:true,depthTest:true,side:THREE.DoubleSide,transparent:true,opacity:1}));
+    tongueOccluder.frustumCulled=false;
+    tongueOccluder.renderOrder=10;
+    tongueOccluder.visible=false;
+    scene.add(tongueOccluder);
+}
+function loadTeeth(){
+    if(!facePoints)return;
+    loader.load("Teeth.glb",gltf=>{
+        gltf.scene.traverse(source=>{
+            if(!source.isMesh||!["UpperTeeth","LowerTeeth"].includes(source.name))return;
+            const color=0x73a7a2;
+            const pointsMaterial=new THREE.PointsMaterial({color,size:.0028,sizeAttenuation:true,transparent:true,opacity:.82});
+            const wireframeMaterial=new THREE.MeshBasicMaterial({color,wireframe:true,transparent:true,opacity:.82});
+            const obj=usePointCloud?new THREE.Points(source.geometry,pointsMaterial):new THREE.Mesh(source.geometry,wireframeMaterial);
+            obj.name=source.name;
+            if(source.morphTargetDictionary){
+                obj.morphTargetDictionary={...source.morphTargetDictionary};
+                obj.morphTargetInfluences=source.morphTargetInfluences.slice();
+            }
+            obj.userData={isTeeth:true,isLowerTeeth:source.name==="LowerTeeth",pointsMaterial,wireframeMaterial};
+            obj.renderOrder=11;
+            obj.visible=false;obj.frustumCulled=false;
+            allMeshes.push(obj);scene.add(obj);
+            const mask=new THREE.Mesh(source.geometry,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:true,depthTest:true,side:THREE.DoubleSide,transparent:true,opacity:1}));
+            mask.renderOrder=12;mask.visible=false;mask.frustumCulled=false;
+            scene.add(mask);dentalOccluders.set(obj.name,mask);
+        });
+        if(dentalOccluders.size===2){
+            ensureMouthOccluder();
+            document.getElementById("teethStatus").textContent="Upper and lower dental rig ready";
+            window.__dentalRigReady=true;
+        }
+        syncTongueTransform();
+    },undefined,()=>{document.getElementById("teethStatus").textContent="No fitted teeth installed";});
+}
+function syncTongueTransform(){
+    if(!facePoints)return;
+    const jawIndex=facePoints.morphTargetDictionary?.JawOpen;
+    const jaw=jawIndex===undefined?0:(facePoints.morphTargetInfluences[jawIndex]||0);
+    const dental=allMeshes.filter(obj=>obj.userData.isTeeth);
+    const copyTransform=obj=>{
+        obj.position.copy(facePoints.position);
+        obj.quaternion.copy(facePoints.quaternion);
+        obj.scale.copy(facePoints.scale);
+    };
+    if(tongueMesh)copyTransform(tongueMesh);
+    for(const obj of dental){
+        copyTransform(obj);
+        // Match the Blender jaw-follow key; the top arch is fixed.
+        if(obj.userData.isLowerTeeth&&obj.morphTargetDictionary?.JawOpen!==undefined)
+            obj.morphTargetInfluences[obj.morphTargetDictionary.JawOpen]=THREE.MathUtils.clamp(jaw,0,.5);
+        obj.visible=jaw>.055;
+        const mask=dentalOccluders.get(obj.name);
+        if(mask){
+            copyTransform(mask);
+            if(obj.morphTargetDictionary){
+                mask.morphTargetDictionary=obj.morphTargetDictionary;
+                mask.morphTargetInfluences=obj.morphTargetInfluences;
+            }
+            mask.visible=obj.visible&&!!tongueMesh?.visible;
+        }
+    }
+    if(tongueOccluder){
+        copyTransform(tongueOccluder);
+        tongueOccluder.morphTargetDictionary=facePoints.morphTargetDictionary;
+        tongueOccluder.morphTargetInfluences=facePoints.morphTargetInfluences;
+        tongueOccluder.visible=!!tongueMesh?.visible||dental.some(o=>o.visible);
+    }
+}
 loader.load(modelUrl, function (gltf) {
     console.log("✅ Model Loaded Successfully!");
     const model = gltf.scene;
@@ -229,6 +332,8 @@ loader.load(modelUrl, function (gltf) {
     });
 
     characterStatus.hidden = true;
+    loadTongue();
+    loadTeeth();
 }, function (progress) {
     if (progress.total > 0) {
         characterStatus.textContent = "Loading character… " + Math.min(100, Math.round(progress.loaded / progress.total * 100)) + "%";
@@ -257,6 +362,9 @@ document.getElementById('renderModeToggle').addEventListener('change', (event) =
                 newPoints.userData = obj.userData;
                 newPoints.name = obj.name;
                 newPoints.visible = obj.visible;
+                newPoints.renderOrder=obj.renderOrder;
+                newPoints.frustumCulled=obj.frustumCulled;
+                if(tongueMesh===obj)tongueMesh=newPoints;
 
                 scene.remove(obj);
                 scene.add(newPoints);
@@ -282,6 +390,9 @@ document.getElementById('renderModeToggle').addEventListener('change', (event) =
                 newMesh.userData = obj.userData;
                 newMesh.name = obj.name;
                 newMesh.visible = obj.visible;
+                newMesh.renderOrder=obj.renderOrder;
+                newMesh.frustumCulled=obj.frustumCulled;
+                if(tongueMesh===obj)tongueMesh=newMesh;
 
                 scene.remove(obj);
                 scene.add(newMesh);
@@ -482,8 +593,15 @@ function generateLipSyncFromBuffer(buffer, offsetSeconds = 0, reset = false, pho
     if (!buffer) return;
     if (reset) {
         lipSyncData = [];
+        phonemeTimeline = [];
+        speechSegments = [];
+    }
+    if(Array.isArray(phonemes)) for(const p of phonemes){
+        if(typeof p.phoneme==="string"&&Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.start>=0&&p.end>p.start&&p.end<=buffer.duration+.001)
+            phonemeTimeline.push({start:offsetSeconds+p.start,end:offsetSeconds+p.end,symbol:p.phoneme});
     }
 
+    speechSegments = SpeechMotion.compile(phonemeTimeline);
     const sampleRate = buffer.sampleRate;
     const channelData = buffer.getChannelData(0);
     const frameSize = Math.floor(sampleRate * 0.05); // 50ms frames
@@ -509,7 +627,7 @@ function generateLipSyncFromBuffer(buffer, offsetSeconds = 0, reset = false, pho
         while (phonemeIndex < phonemes.length && phonemes[phonemeIndex].end <= relativeTime) phonemeIndex++;
         const aligned = phonemes[phonemeIndex];
         const phoneme = aligned && aligned.start <= relativeTime && relativeTime < aligned.end ? aligned.phoneme : null;
-        lipSyncData.push({ time, viseme, intensity, phoneme });
+        lipSyncData.push({ time, viseme, intensity, phoneme, energy:features.energy });
         previousViseme = viseme;
         previousIntensity = intensity;
     }
@@ -702,6 +820,7 @@ function stopLipSync() {
         streamingAbortController = null;
     }
     isPlaying = false;
+    resetTongue();
     animationStartTime = 0;
 
     // Reset all morph targets
@@ -849,7 +968,7 @@ function updateFaceDynamics(time) {
 
     allMeshes.forEach(obj => {
         const data = obj.userData;
-        if (!data || data.isNeuralNet || !data.baseHSL) return;
+        if (!data || data.isNeuralNet || data.isTongue || data.isTeeth || !data.baseHSL) return;
 
         const phase = data.dynamicPhase || 0;
         const colorPulse = Math.sin(pulseTime + phase);
@@ -882,7 +1001,7 @@ function updateFaceDynamics(time) {
         const dynamicColor = new THREE.Color().setHSL(
             (baseHSL.h + FACE_COLOR_SHIFT * colorPulse + 1) % 1,
             THREE.MathUtils.clamp(baseHSL.s + 0.05 * colorPulse, 0, 1),
-            THREE.MathUtils.clamp(baseHSL.l + FACE_LIGHTNESS_SHIFT * colorPulse, 0, 1)
+            THREE.MathUtils.clamp(baseHSL.l * (1 + .22 * colorPulse), baseHSL.l * .72, 1)
         );
 
         materials.forEach(material => {
@@ -911,12 +1030,47 @@ function updateFaceDynamics(time) {
     });
 }
 
+// The paired poses below are the fitted Blender review poses. Both meshes
+// use the same interpolation so the tongue stays within the posed mouth.
+const ARTICULATION=SpeechMotion.poses;
+let activeArticulation=false;
+function applySpeechMotion(target,dt,exact=false){
+    if(!facePoints||!tongueMesh)return;
+    const alpha=exact?1:1-Math.exp(-Math.max(0,dt)/.009);
+    const eyes=getEyeBlinkTargets();
+    for(const [name,i] of Object.entries(facePoints.morphTargetDictionary)){
+        const value=eyes[name]??target.head[name]??0;
+        const blended=THREE.MathUtils.lerp(facePoints.morphTargetInfluences[i]||0,value,alpha);
+        facePoints.morphTargetInfluences[i]=blended;
+        if(facePoints.userData.currentMorphValues)facePoints.userData.currentMorphValues[i]=blended;
+    }
+    for(const [name,i] of Object.entries(tongueMesh.morphTargetDictionary)){
+        tongueMesh.morphTargetInfluences[i]=THREE.MathUtils.lerp(tongueMesh.morphTargetInfluences[i]||0,target.tongue[name]||0,alpha);
+    }
+    tongueMesh.visible=target.visible;
+    activeArticulation=true;
+    syncPupilsToHead();
+}
+function applyArticulation(pose,dt){
+    const [head,tongue]=ARTICULATION[pose]||ARTICULATION.REST;
+    applySpeechMotion({head,tongue,visible:!["REST","P","M","FF"].includes(pose)},dt,true);
+}
+function resetTongue(){
+    if(tongueMesh){
+        tongueMesh.visible=false;
+        tongueMesh.morphTargetInfluences.fill(0);
+    }
+    if(tongueOccluder)tongueOccluder.visible=false;
+    activeArticulation=false;
+}
 // --- ANIMATION LOOP ---
 function animate() {
     requestAnimationFrame(animate);
     controls.update();
 
     const frameTime = performance.now();
+    const speechDelta=lastSpeechFrame?Math.min(.1,(frameTime-lastSpeechFrame)/1000):1/60;
+    lastSpeechFrame=frameTime;
     updateBlink(frameTime);
 
     if (isPlaying && lipSyncData.length > 0) {
@@ -937,25 +1091,27 @@ function animate() {
             }
         }
 
-        // Apply the viseme
-        if (closestFrame && minDiff < 0.1) { // Within 100ms tolerance
-            applyViseme(closestFrame.viseme, closestFrame.intensity);
-        } else { applyViseme("sil", 0); }
+        // Use paired, timed phoneme poses when the fitted rig is installed.
+        if(tongueMesh&&speechSegments.length&&streamingClock!==null){
+            applySpeechMotion(SpeechMotion.sample(speechSegments,currentTime,closestFrame&&minDiff<.065?closestFrame.energy:0),speechDelta,true);
+        } else {
+            resetTongue();
+            if (closestFrame && minDiff < 0.1) {
+                applyViseme(closestFrame.viseme, closestFrame.intensity);
+            } else { applyViseme("sil", 0); }
+        }
     } else if (!isPlaying) {
-        // Manual control when not playing audio
-        const visemeValue = parseFloat(visemeSlider.value) / 100;
-
-        if (facePoints && facePoints.morphTargetDictionary) {
-            // Apply to JawOpen or MouthOpen for manual control
-            const targetName = 'JawOpen';
-            const targetIndex = facePoints.morphTargetDictionary[targetName];
-
-            if (targetIndex !== undefined) {
-                const clamped = Math.min(visemeValue, JAW_OPEN_MAX);
-                facePoints.morphTargetInfluences[targetIndex] = clamped;
-                if (facePoints.userData && facePoints.userData.currentMorphValues) {
-                    facePoints.userData.currentMorphValues[targetIndex] = clamped;
-                }
+        if(activeArticulation)resetTongue();
+        const jaw=Math.min(parseFloat(visemeSlider.value)/100,JAW_OPEN_MAX);
+        if(facePoints&&tongueMesh){
+            const rest=ARTICULATION.REST[0];
+            applySpeechMotion({head:{...rest,JawOpen:jaw},tongue:{},visible:false},speechDelta);
+            activeArticulation=false;
+        } else if(facePoints&&facePoints.morphTargetDictionary){
+            const idx=facePoints.morphTargetDictionary.JawOpen;
+            if(idx!==undefined){
+                facePoints.morphTargetInfluences[idx]=jaw;
+                if(facePoints.userData.currentMorphValues)facePoints.userData.currentMorphValues[idx]=jaw;
                 syncPupilsToHead();
             }
         }
@@ -963,6 +1119,7 @@ function animate() {
 
     updateNeuralNetColors(frameTime);
     updateFaceDynamics(frameTime);
+    syncTongueTransform();
 
     // Three.js should handle morph targets automatically with proper material settings
     // Modern Three.js derives morph support from geometry attributes.

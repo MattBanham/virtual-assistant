@@ -123,6 +123,53 @@ async function prepare(){
         })()`);
         console.log("REAL_AVATAR_SMOKE_PASS",JSON.stringify(result));
       }
+      if(process.env.VA_DESKTOP_TEST_TONGUE==="1"){
+        const result=await win.webContents.executeJavaScript(`(async()=>{
+          const deadline=Date.now()+20000;
+          while(!window.__tongueRigReady&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));
+          if(!tongueMesh||!facePoints)throw Error("Tongue or head failed to load");
+          const savedPlaying=isPlaying;
+          isPlaying=true;
+          applyArticulation("TH",.25);
+          syncTongueTransform();
+          const forward=tongueMesh.morphTargetDictionary.TipForward;
+          if(tongueMesh.morphTargetInfluences[forward]<.8||!tongueMesh.visible||!tongueOccluder.visible)throw Error("TH pose failed");
+          if(facePoints.morphTargetInfluences[facePoints.morphTargetDictionary.TH]<.7)throw Error("Face TH not synchronized");
+          document.getElementById("renderModeToggle").click();
+          syncTongueTransform();
+          if(!tongueMesh.isPoints||tongueMesh.morphTargetInfluences[forward]<.8)throw Error("Point cloud tongue pose lost");
+          document.getElementById("renderModeToggle").click();
+          applyArticulation("REST",.25);syncTongueTransform();
+          if(tongueMesh.visible||tongueOccluder.visible)throw Error("Rest failed");
+          isPlaying=savedPlaying;resetTongue();
+          return {tongueMorphs:Object.keys(tongueMesh.morphTargetDictionary).length,faceMorphs:Object.keys(facePoints.morphTargetDictionary).length};
+        })()`);
+        console.log("TONGUE_SMOKE_PASS",JSON.stringify(result));
+      }
+      if(process.env.VA_DESKTOP_TEST_TEETH==="1"){
+        const result=await win.webContents.executeJavaScript(`(async()=>{
+          const deadline=Date.now()+20000;
+          while(!window.__dentalRigReady&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));
+          if(!window.__dentalRigReady||!tongueMesh||!facePoints)throw Error("Dental rig missing");
+          const savedPlaying=isPlaying;isPlaying=true;
+          const dental=()=>allMeshes.filter(o=>o.userData.isTeeth);
+          applyArticulation("AA",.4);syncTongueTransform();
+          let lower=dental().find(o=>o.userData.isLowerTeeth);
+          const jaw=lower.morphTargetDictionary.JawOpen;
+          if(dental().length!==2||!dental().every(o=>o.visible)||lower.morphTargetInfluences[jaw]<.41)throw Error("Dental jaw tracking failed");
+          document.getElementById("renderModeToggle").click();syncTongueTransform();
+          lower=dental().find(o=>o.userData.isLowerTeeth);
+          if(!lower.isPoints||lower.morphTargetInfluences[jaw]<.41)throw Error("Dental point cloud lost jaw pose");
+          document.getElementById("renderModeToggle").click();
+          applyArticulation("TH",.4);syncTongueTransform();
+          if(!dental().every(o=>o.visible)||!tongueMesh.visible)throw Error("Dental TH pose failed");
+          applyArticulation("REST",.4);syncTongueTransform();
+          if(dental().some(o=>o.visible)||tongueMesh.visible||tongueOccluder.visible)throw Error("Rest visibility failed");
+          isPlaying=savedPlaying;resetTongue();
+          return {arches:dental().length,lowerJawMorph:true};
+        })()`);
+        console.log("DENTAL_SMOKE_PASS",JSON.stringify(result));
+      }
       console.log("DESKTOP_SMOKE_PASS "+origin);
       if(process.env.VA_DESKTOP_SMOKE_RESULT)fs.writeFileSync(process.env.VA_DESKTOP_SMOKE_RESULT,JSON.stringify({port,llmPort}));
       app.quit();
