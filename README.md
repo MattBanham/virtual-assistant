@@ -40,7 +40,11 @@ On Windows use `py -3.12` instead. Close the terminal or press Ctrl+C to stop.
 
 ## Recommended local models
 
-These exact GGUF variants were loaded and exercised with short conversational prompts on the development Mac. This is not an independent accuracy benchmark.
+These exact GGUF variants were loaded and exercised with short conversational prompts on the following development machine:
+
+**Test hardware:** MacBook Air (Apple M4, 10-core CPU, 10-core GPU, 32 GB unified memory).
+
+The figures below are observed local generation rates and first-token latencies, not end-to-end voice response times or an independent accuracy benchmark. Performance will vary with hardware, context length, quantization and available memory.
 
 | Model | Quant | Weights (GiB) | Short-prompt generation | First token |
 |---|---|---:|---:|---:|
