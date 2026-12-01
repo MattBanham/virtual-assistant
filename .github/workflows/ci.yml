@@ -1,0 +1,35 @@
+name: Source checks
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  source:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install huggingface-hub
+      - run: python -m unittest discover -s tests -v
+      - run: python -m compileall -q server setup.py tests
+      - run: node --check main.js
+      - run: node --check conversation.js
+  portable-imports:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-portable.txt
+      - run: python -c "import server.app, faster_whisper, kokoro_onnx, silero_vad; print('Portable imports passed')"

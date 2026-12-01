@@ -1,0 +1,12 @@
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+numpy>=1.26,<3
+soundfile>=0.13
+huggingface-hub>=0.28
+faster-whisper==1.2.1
+kokoro-onnx==0.6.1
+silero-vad==6.3
+onnxruntime>=1.20,<2
+websockets>=14,<18
+regex

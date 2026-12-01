@@ -1,0 +1,78 @@
+# Virtual Assistant
+
+**Talk to a local AI. No subscription, no API key, no cloud inference.**
+
+A real-time voice assistant with an animated 3D character, local LLMs, Kokoro speech, Whisper transcription, and neural voice activity detection. Built to run on ordinary laptops, with Apple Silicon acceleration and portable CPU/GPU backends.
+
+> Early preview. The MLX path has been exercised on an Apple Silicon MacBook Air. Windows and Linux adapters are implemented but must be validated on those systems before a stable release. Inference speed depends on hardware and model.
+
+## Quick start
+
+Install [Python 3.12](https://www.python.org/downloads/) and download or clone this repository. In its folder run:
+
+**macOS / Linux**
+```sh
+python3.12 setup.py
+```
+
+**Windows (PowerShell)**
+```powershell
+py -3.12 setup.py
+```
+
+This creates a local Python environment, reuses a compatible installed llama-server or downloads an official checksum-verified llama.cpp build, then opens the assistant in your browser. On Windows/Linux the default runtime is CPU; use `--acceleration vulkan` if you have a compatible GPU and Vulkan drivers, or supply your own CUDA/ROCm/Vulkan llama-server with `VA_LLAMA_SERVER`. The Linux prebuilt runtime targets Ubuntu-compatible distributions. If a binary is incompatible, use an official build for your OS. Install OS audio libraries if required by your distribution. No native installer is required for this source preview.
+
+On first run the speech models download into local caches. Open **Get or import a model** in Configuration, choose a recommended model, and let it download. If you already have models, they appear automatically. Press **Load**, then **Start conversation** and grant microphone access. The microphone waits for detected speech and silence, then sends the utterance to local Whisper. You can type instead.
+
+Subsequent launches:
+```sh
+python3.12 setup.py --launch-only
+```
+On Windows use `py -3.12` instead. Close the terminal or press Ctrl+C to stop.
+
+## Recommended local models
+
+These exact GGUF variants were loaded and exercised with short conversational prompts on the development Mac. This is not an independent accuracy benchmark.
+
+| Model | Quant | Weights (GiB) | Short-prompt generation | First token |
+|---|---|---:|---:|---:|
+| [Qwen3 4B Instruct 2507](https://huggingface.co/lmstudio-community/Qwen3-4B-Instruct-2507-GGUF) | Q4_K_M | 2.33 | Fast baseline | — |
+| [Empero Qwen3.8-distilled Qwen3.5 4B Heretic](https://huggingface.co/mradermacher/Qwen3.5-4B-EmperoAI-Qwen3.8-Distill-Heretic-Abliterated-i1-GGUF) | i1-Q6_K | 3.23 | 19.79 tokens/s | 306 ms |
+| [Huihui Qwen3.5 4B](https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF) | Q8_0 | 4.17 | 16.87 tokens/s | 385 ms |
+| [Huihui Qwen3.5 9B](https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF) | Q8_0 | 8.87 | 9.81 tokens/s | 446 ms |
+
+Start with the ordinary Qwen3 4B on limited hardware. The community distilled and abliterated variants are optional; their refusal behavior is modified, and their accuracy, reliability and safety may differ from the base model. Downloading weights is subject to each model's own license. Only one LLM is loaded at a time; weight size is not the same as total RAM requirement.
+
+## Model discovery
+
+Existing GGUF models in `~/models`, `~/.lmstudio/models`, the configured Hugging Face cache, and the app data model directory appear in the selector. Add other directories in **Get or import a model**, or set `VA_MODEL_DIRS` (OS path separator). GGUF detection is architecture-agnostic; compatibility still depends on llama.cpp and the chat template. Split GGUF sets require every shard. Apple Silicon also discovers complete compatible-looking MLX snapshots with tokenizers; not every architecture is tested. Model weights are never committed to this repo.
+
+App data: macOS `~/Library/Application Support/VirtualAssistant`; Windows `%LOCALAPPDATA%/VirtualAssistant`; Linux `$XDG_DATA_HOME/virtual-assistant` (default `~/.local/share/virtual-assistant`). Set `VA_DATA_DIR` to override. Hugging Face honors its normal cache configuration.
+
+## Inference engines
+
+| Layer | Apple Silicon | Windows/Linux/Intel Mac |
+|---|---|---|
+| Language model | llama.cpp Metal or MLX-LM | llama.cpp CPU or supported GPU build |
+| Speech recognition | MLX Whisper Large v3 Turbo | Faster Whisper Turbo (CTranslate2) |
+| Speech synthesis | MLX Kokoro 82M | Kokoro ONNX |
+| Voice activity | Silero ONNX | Silero ONNX |
+| Character | Three.js, local assets | Same |
+
+Set `VA_WHISPER_DEVICE=cuda` to opt into CUDA faster-whisper where supported; CPU fallback is available. Set `VA_GPU_LAYERS=0` for CPU-only llama.cpp or adjust the layer count. `VA_CONTEXT_SIZE` defaults to 4096. `VA_SPEECH_BACKEND=portable` selects the portable speech backend on a Mac for development. English US/UK speech presets are exposed currently.
+
+The built-in procedural character requires no asset download. To use the original detailed character or a compatible custom head, supply a GLB named `AI_Assistant.glb` at the repository root. The original detailed GLB is not included pending redistribution-rights verification.
+
+## Privacy
+
+Local inference only; no telemetry, no accounts, no remote audio or prompt processing. Initial setup and optional model downloads access package repositories, GitHub and Hugging Face. The application and LLM server bind to loopback; do not expose them to a network. Voice interruption during playback is optional and experimental. Speech endpointing and transcription are local, not a cloud streaming API.
+
+## Development
+
+`python -m unittest discover -s tests` runs model discovery tests in the installed environment. The two front-end files can be checked with Node's `--check`. See CONTRIBUTING.md for platform validation. The project contains no model weights, historical proprietary implementation or local logs.
+
+## Credits
+
+Built by Matthew Banham. More projects: [matt-os.com](https://matt-os.com), [Arc by Orqara](https://orqara.com), [VoiceScript](https://voicescript.com). Follow development on [X](https://x.com/mabanham).
+
+Thanks to the maintainers of [llama.cpp](https://github.com/ggml-org/llama.cpp), [MLX](https://github.com/ml-explore/mlx), [mlx-audio](https://github.com/Blaizzy/mlx-audio), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad), [Three.js](https://github.com/mrdoob/three.js), and the model authors and quantizers linked above.
