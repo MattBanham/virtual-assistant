@@ -77,10 +77,11 @@ Local inference only; no telemetry, no accounts, no remote audio or prompt proce
 
 ## Development
 
-Build the desktop app with Python 3.12 and Node.js 22+:
+Build the desktop app with Python 3.12 and Node.js 26 LTS:
 
 ```sh
 npm ci
+npm run build:renderer
 python3.12 scripts/bundle_uv.py
 npm run dist
 ```

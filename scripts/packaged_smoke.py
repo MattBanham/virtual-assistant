@@ -21,7 +21,8 @@ else:
     args=["xvfb-run","-a",str(exe),"--no-sandbox"]
 with tempfile.TemporaryDirectory() as tmp:
     result=Path(tmp)/"smoke.json"
-    env={**os.environ,"VA_DESKTOP_SMOKE":"1","VA_DESKTOP_TEST_PYTHON":sys.executable,"VA_DESKTOP_SMOKE_RESULT":str(result),"VA_SKIP_WARMUP":"1","VA_DATA_DIR":tmp}
+    (Path(tmp)/"profile").mkdir()
+    env={**os.environ,"VA_DESKTOP_SMOKE":"1","VA_DESKTOP_TEST_PYTHON":sys.executable,"VA_DESKTOP_SMOKE_RESULT":str(result),"VA_DESKTOP_SMOKE_PROFILE":str(Path(tmp)/"profile"),"VA_STARTUP_DIAGNOSTICS":"1","VA_SKIP_WARMUP":"1","VA_DATA_DIR":tmp}
     proc=subprocess.run(args,env=env,timeout=100)
     if not result.is_file():raise RuntimeError(f"Desktop smoke did not report success; exit {proc.returncode}")
     record=json.loads(result.read_text())

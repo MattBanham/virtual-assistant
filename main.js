@@ -106,12 +106,10 @@ loader.load(modelUrl, function (gltf) {
                 color: pointColor,
                 size: pointSize,
                 sizeAttenuation: true,
-                morphTargets: true
             });
 
             const wireframeMaterial = new THREE.MeshBasicMaterial({
                 color: pointColor,
-                morphTargets: true,
                 wireframe: true,
                 transparent: true,
                 opacity: 0.8
@@ -948,7 +946,7 @@ function animate() {
     updateFaceDynamics(frameTime);
 
     // Three.js should handle morph targets automatically with proper material settings
-    // No manual update needed if material.morphTargets = true
+    // Modern Three.js derives morph support from geometry attributes.
 
     renderer.render(scene, camera);
 }

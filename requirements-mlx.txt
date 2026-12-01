@@ -15,3 +15,4 @@ silero-vad==6.3
 onnxruntime==1.32.0
 websockets==17.4
 regex==2026.11.30
+huggingface-hub==2.5.0

@@ -6,12 +6,12 @@ import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
-VERSION="0.13.5"
+VERSION="0.13.10"
 ASSETS={
- ("Darwin","arm64"):("uv-aarch64-apple-darwin.tar.gz","743f85035a1996ecb350659e01cd9faea9709829be09b1b4b03c73eaf3c9cd73"),
- ("Darwin","x86_64"):("uv-x86_64-apple-darwin.tar.gz","b0f52b0e3945b4107d89024ea38e625683011fbfc05a0d98f9fa2d6dcee28c66"),
- ("Windows","x86_64"):("uv-x86_64-pc-windows-msvc.zip","a38b8d1902b7cfbc76b423ba1bb456f623f42064cdc72628b6075b89afd1019a"),
- ("Linux","x86_64"):("uv-x86_64-unknown-linux-gnu.tar.gz","f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f"),
+ ("Darwin","arm64"):("uv-aarch64-apple-darwin.tar.gz","e419bf07533bdbf48795fc793601c834dd79db57a8c49ce8e25cfe3a8639958d"),
+ ("Darwin","x86_64"):("uv-x86_64-apple-darwin.tar.gz","153e03197588204c04fc4c81cc4bafbfa4280222a385e4ee36a87aeec0ae63b4"),
+ ("Windows","x86_64"):("uv-x86_64-pc-windows-msvc.zip","297b3881fe1adfb922becc2c1613202abb41dc83ea5ff43d472aa087ca1f8683"),
+ ("Linux","x86_64"):("uv-x86_64-unknown-linux-gnu.tar.gz","bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c"),
 }
 def main():
     machine=platform.machine().lower()

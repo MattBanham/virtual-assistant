@@ -1,0 +1,3 @@
+
+# Generated third-party bundle contains upstream shader whitespace.
+vendor/three.min.js -whitespace

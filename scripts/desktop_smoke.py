@@ -1,4 +1,4 @@
-"""CI: real backend subprocess start, local API checks, and EOF shutdown."""
+"""CI: real backend subprocess start, local API checks, and lifecycle shutdown."""
 import http.client
 import json
 import os
@@ -34,8 +34,9 @@ def main():
     while q==p:q=port()
     print(f"Testing loopback HTTP on {sys.platform}: {p}, LLM port {q}",flush=True)
     with tempfile.TemporaryDirectory() as tmp:
-        env={**os.environ,"VA_PORT":str(p),"VA_LLM_PORT":str(q),"VA_SKIP_WARMUP":"1","VA_DATA_DIR":tmp,"PYTHONUNBUFFERED":"1"}
-        proc=subprocess.Popen([sys.executable,"-u","-m","server.desktop"],cwd=ROOT,env=env,stdin=subprocess.PIPE)
+        flag=Path(tmp)/"stop"
+        env={**os.environ,"VA_SHUTDOWN_FILE":str(flag),"VA_PARENT_PID":str(os.getpid()),"VA_STARTUP_DIAGNOSTICS":"1","VA_PORT":str(p),"VA_LLM_PORT":str(q),"VA_SKIP_WARMUP":"1","VA_DATA_DIR":tmp,"PYTHONUNBUFFERED":"1"}
+        proc=subprocess.Popen([sys.executable,"-u","-m","server.desktop"],cwd=ROOT,env=env,stdin=subprocess.DEVNULL)
         try:
             deadline=time.monotonic()+60
             last=None
@@ -59,7 +60,7 @@ def main():
                 print(f"GET {endpoint}: OK",flush=True)
             print("Backend and API smoke tests passed",flush=True)
         finally:
-            if proc.stdin:proc.stdin.close()
+            flag.touch()
             try:proc.wait(timeout=15)
             except subprocess.TimeoutExpired:
                 proc.kill()
@@ -68,7 +69,7 @@ def main():
             with socket.socket() as s:
                 s.settimeout(2)
                 assert s.connect_ex(("127.0.0.1",p))!=0,"Port still listening"
-            print("EOF shutdown and port closure passed",flush=True)
+            print("Lifecycle shutdown and port closure passed",flush=True)
         assert proc.returncode==0,f"Backend exit code {proc.returncode}"
 
 if __name__=="__main__":main()

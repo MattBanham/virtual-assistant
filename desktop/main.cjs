@@ -3,10 +3,12 @@ const {spawn}=require("node:child_process");
 const fs=require("node:fs");
 const path=require("node:path");
 const net=require("node:net");
+const os=require("node:os");
 const http=require("node:http");
 const {setTimeout:delay}=require("node:timers/promises");
 
-let win, child, setupChild, origin, quitting=false, ready=false, started=false;
+if(process.env.VA_DESKTOP_SMOKE==="1"&&process.env.VA_DESKTOP_SMOKE_PROFILE)app.setPath("userData",process.env.VA_DESKTOP_SMOKE_PROFILE);
+let win, child, setupChild, origin, lifecycleDir, shutdownFile, quitting=false, ready=false, started=false;
 const source=app.isPackaged?path.join(process.resourcesPath,"backend"):path.resolve(__dirname,"..");
 const data=path.join(app.getPath("userData"),"local-runtime");
 const venv=path.join(data,"venv");
@@ -52,8 +54,15 @@ function freePort(){
     s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p));});
   });
 }
+function requestBackendStop(){
+  if(shutdownFile)try{fs.writeFileSync(shutdownFile,"stop");}catch(e){console.error("Shutdown signal failed",e.message);}
+}
+function clearLifecycle(){
+  if(lifecycleDir)try{fs.rmSync(lifecycleDir,{recursive:true,force:true});}catch{}
+  lifecycleDir=shutdownFile=null;
+}
 async function prepare(){
-  if(started||quitting)return;
+  if(started||quitting||child)return;
   started=true;
   try{
     fs.mkdirSync(data,{recursive:true});
@@ -68,12 +77,17 @@ async function prepare(){
     const port=await freePort();let llmPort=await freePort();while(llmPort===port)llmPort=await freePort();
     origin="http://127.0.0.1:"+port;
     env.VA_PORT=String(port);env.VA_LLM_PORT=String(llmPort);
+    lifecycleDir=fs.mkdtempSync(path.join(os.tmpdir(),"virtual-assistant-"));
+    shutdownFile=path.join(lifecycleDir,"stop");
+    env.VA_SHUTDOWN_FILE=shutdownFile;
+    env.VA_PARENT_PID=String(process.pid);
+    env.PYTHONUNBUFFERED="1";
     status("Starting local assistant…");
-    child=spawn(python,["-m","server.desktop"],{cwd:source,env,windowsHide:true,detached:process.platform!=="win32",stdio:["pipe","pipe","pipe"]});
+    child=spawn(python,["-u","-m","server.desktop"],{cwd:source,env,windowsHide:true,detached:process.platform!=="win32",stdio:["ignore","pipe","pipe"]});
     child.stdout.on("data",b=>status("Starting local assistant…",b.toString()));
     child.stderr.on("data",b=>status("Starting local assistant…",b.toString()));
     child.on("error",e=>{status("Backend failed",e.message);});
-    child.on("exit",code=>{child=null;ready=false;if(!quitting){started=false;win?.loadFile(path.join(__dirname,"setup.html")).then(()=>status("Local server stopped","Exit code "+code));}});
+    child.on("exit",code=>{child=null;clearLifecycle();ready=false;if(!quitting){started=false;win?.loadFile(path.join(__dirname,"setup.html")).then(()=>status("Local server stopped","Exit code "+code));}});
     let lastError="No health response";
     const deadline=Date.now()+60000;
     while(Date.now()<deadline&&!quitting){
@@ -86,11 +100,13 @@ async function prepare(){
     if(smoke&&!quitting){
       const valid=await win.webContents.executeJavaScript("Boolean(document.getElementById('modelSelect') && document.getElementById('micBtn') && document.getElementById('modelManager'))");
       if(!valid)throw Error("Desktop UI elements missing");
+      const revision=await win.webContents.executeJavaScript("typeof THREE !== 'undefined' ? THREE.REVISION : null");
+      if(revision!=="187")throw Error("Three.js bundle missing or unexpected revision: "+revision);
       console.log("DESKTOP_SMOKE_PASS "+origin);
       if(process.env.VA_DESKTOP_SMOKE_RESULT)fs.writeFileSync(process.env.VA_DESKTOP_SMOKE_RESULT,JSON.stringify({port,llmPort}));
       app.quit();
     }
-  }catch(e){started=false;status("Setup failed — retry below",e.message);if(child)child.stdin.end();if(smoke){process.exitCode=1;app.quit();}}
+  }catch(e){started=false;status("Setup failed — retry below",e.message);if(child)requestBackendStop();else clearLifecycle();if(smoke){process.exitCode=1;app.quit();}}
 }
 function isLocal(url){try{return !!origin&&new URL(url).origin===origin}catch{return false}}
 function createWindow(){
@@ -118,7 +134,7 @@ app.on("before-quit",e=>{
   }
   if(child){
     const proc=child;
-    proc.stdin.end(); // Python observes EOF and gracefully stops its LLM child.
+    requestBackendStop(); // Parent handle and stop file replace the Windows stdin reader.
     const timer=setTimeout(()=>{
       if(proc.exitCode===null){
         if(process.platform==="win32")spawn("taskkill",["/PID",String(proc.pid),"/T","/F"],{windowsHide:true,stdio:"ignore"});
