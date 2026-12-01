@@ -164,7 +164,7 @@ async def ensure_llm(model_id):
         raise HTTPException(404, "Model not found locally")
     await stop_llm()
     # Refuse to reuse/kill an unrelated listener.
-    async with httpx.AsyncClient(timeout=1) as client:
+    async with httpx.AsyncClient(timeout=1, trust_env=False) as client:
         try:
             await client.get(LLM_URL + "/health")
         except httpx.ConnectError:
@@ -183,7 +183,7 @@ async def ensure_llm(model_id):
     with (DATA / "logs/llm-local.log").open("w") as log:
         llm_process = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, cwd=ROOT)
     try:
-        async with httpx.AsyncClient(timeout=2) as client:
+        async with httpx.AsyncClient(timeout=2, trust_env=False) as client:
             for _ in range(180):
                 if llm_process.poll() is not None:
                     raise RuntimeError("Model process exited; see logs/llm-local.log")
@@ -308,7 +308,7 @@ async def chat(req: ChatRequest):
                     payload["chat_template_kwargs"] = {"enable_thinking": req.reasoning}
                 else:
                     payload["chat_template_kwargs"] = {"enable_thinking": req.reasoning}
-                async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=5)) as client:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=5), trust_env=False) as client:
                     async with client.stream("POST", LLM_URL + "/v1/chat/completions", json=payload) as resp:
                         if not resp.is_success:
                             raise RuntimeError((await resp.aread()).decode()[:500])

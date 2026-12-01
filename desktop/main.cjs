@@ -3,6 +3,7 @@ const {spawn}=require("node:child_process");
 const fs=require("node:fs");
 const path=require("node:path");
 const net=require("node:net");
+const http=require("node:http");
 const {setTimeout:delay}=require("node:timers/promises");
 
 let win, child, setupChild, origin, quitting=false, ready=false, started=false;
@@ -30,6 +31,19 @@ function command(exe,args,env){
     proc.stderr.on("data",b=>status("Preparing local AI runtime…",b.toString()));
     proc.on("error",reject);
     proc.on("exit",(code)=>{setupChild=null;code===0?resolve():reject(Error("Runtime setup exited with code "+code));});
+  });
+}
+function probe(port){
+  return new Promise((resolve,reject)=>{
+    const req=http.get({host:"127.0.0.1",port,path:"/healthz",agent:false,timeout:2000},res=>{
+      let body="";
+      res.setEncoding("utf8");
+      res.on("data",chunk=>{body+=chunk;});
+      res.on("end",()=>{try{if(res.statusCode!==200||JSON.parse(body).status!=="ok")throw Error("HTTP "+res.statusCode);resolve();}catch(e){reject(e);}});
+      res.on("error",reject);
+    });
+    req.on("timeout",()=>req.destroy(Error("Loopback probe timed out")));
+    req.on("error",reject);
   });
 }
 function freePort(){
@@ -60,13 +74,15 @@ async function prepare(){
     child.stderr.on("data",b=>status("Starting local assistant…",b.toString()));
     child.on("error",e=>{status("Backend failed",e.message);});
     child.on("exit",code=>{child=null;ready=false;if(!quitting){started=false;win?.loadFile(path.join(__dirname,"setup.html")).then(()=>status("Local server stopped","Exit code "+code));}});
-    for(let n=0;n<160&&!quitting;n++){
+    let lastError="No health response";
+    const deadline=Date.now()+60000;
+    while(Date.now()<deadline&&!quitting){
       if(!child)throw Error("Backend stopped");
-      try{const r=await fetch(origin+"/healthz",{signal:AbortSignal.timeout(700)});if(r.ok){ready=true;break;}}catch{}
+      try{await probe(port);ready=true;break;}catch(e){lastError=e.message;}
       await delay(250);
     }
-    if(!ready){if(quitting)return;throw Error("Local backend did not become ready.");}
-    if(!quitting)await win.loadURL(origin);
+    if(!ready){if(quitting)return;throw Error("Local backend did not become ready: "+lastError);}
+    if(!quitting){await session.defaultSession.setProxy({mode:"direct"});await win.loadURL(origin);}
     if(smoke&&!quitting){
       const valid=await win.webContents.executeJavaScript("Boolean(document.getElementById('modelSelect') && document.getElementById('micBtn') && document.getElementById('modelManager'))");
       if(!valid)throw Error("Desktop UI elements missing");
