@@ -5,3 +5,5 @@ Test with a fresh Python 3.12 environment and an existing small GGUF or the reco
 Before marking a platform supported: run setup on a clean machine, verify model downloads and imports, load a model, test streamed text/audio, actual microphone speech and silence, model switching, shutdown, restart, and the built-in fallback avatar. Test offline after setup. Test Windows CPU and Vulkan, Linux CPU and Vulkan, macOS MLX and portable backends. Do not claim untested configurations work.
 
 Original detailed GLB redistribution rights and third-party notices must be verified before publication. No user configuration, model weights, legacy source or generated environments belong in Git.
+
+Desktop build CI creates DMG, NSIS and AppImage packages and checks packaged-window startup, backend HTTP readiness, and listener shutdown. It skips model-weight downloads and actual audio hardware testing; interactive validation is still needed.

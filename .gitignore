@@ -16,3 +16,7 @@ models/
 runtime/
 .DS_Store
 AI_Assistant.glb
+
+node_modules/
+dist/
+desktop-runtime/

@@ -1,0 +1,118 @@
+const {app,BrowserWindow,ipcMain,session,shell,systemPreferences}=require("electron");
+const {spawn}=require("node:child_process");
+const fs=require("node:fs");
+const path=require("node:path");
+const net=require("node:net");
+const {setTimeout:delay}=require("node:timers/promises");
+
+let win, child, setupChild, origin, quitting=false, ready=false, started=false;
+const source=app.isPackaged?path.join(process.resourcesPath,"backend"):path.resolve(__dirname,"..");
+const data=path.join(app.getPath("userData"),"local-runtime");
+const venv=path.join(data,"venv");
+const smoke=process.env.VA_DESKTOP_SMOKE==="1";
+const python=(smoke&&process.env.VA_DESKTOP_TEST_PYTHON)||path.join(venv,process.platform==="win32"?"Scripts/python.exe":"bin/python");
+const bundledUv=path.join(app.isPackaged?path.join(process.resourcesPath,"runtime"):path.join(source,"desktop-runtime"),process.platform==="win32"?"uv.exe":"uv");
+const uv=fs.existsSync(bundledUv)?bundledUv:process.env.VA_UV||"uv";
+let logs=[];
+function status(text,detail=""){
+  logs.push(String(detail||text).slice(-3000));
+  if(smoke)console.log(text,detail);logs=logs.slice(-18);
+  if(win&&!win.isDestroyed())win.webContents.send("setup-status",{text,detail:logs.join("\n")});
+}
+function environment(){
+  return {...process.env,VA_VENV_DIR:venv,VA_UV:uv,UV_PYTHON_INSTALL_DIR:path.join(data,"python")};
+}
+function command(exe,args,env){
+  return new Promise((resolve,reject)=>{
+    const proc=spawn(exe,args,{cwd:source,env,windowsHide:true,detached:process.platform!=="win32",stdio:["ignore","pipe","pipe"]});
+    setupChild=proc;
+    proc.stdout.on("data",b=>status("Preparing local AI runtime…",b.toString()));
+    proc.stderr.on("data",b=>status("Preparing local AI runtime…",b.toString()));
+    proc.on("error",reject);
+    proc.on("exit",(code)=>{setupChild=null;code===0?resolve():reject(Error("Runtime setup exited with code "+code));});
+  });
+}
+function freePort(){
+  return new Promise((resolve,reject)=>{
+    const s=net.createServer();s.once("error",reject);
+    s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p));});
+  });
+}
+async function prepare(){
+  if(started||quitting)return;
+  started=true;
+  try{
+    fs.mkdirSync(data,{recursive:true});
+    const env=environment();
+    const stamp=path.join(data,"setup-version");
+    if(!(smoke&&process.env.VA_DESKTOP_TEST_PYTHON)&&(!fs.existsSync(python)||!fs.existsSync(stamp)||fs.readFileSync(stamp,"utf8")!==app.getVersion())){
+      status("Installing local runtime","First launch installs Python and inference libraries. Model downloads are separate.");
+      await command(uv,["run","--no-project","--python","3.12","--", "python",path.join(source,"setup.py"),"--no-launch"],env);
+      fs.writeFileSync(stamp,app.getVersion());
+    }
+    if(quitting)return;
+    const port=await freePort();let llmPort=await freePort();while(llmPort===port)llmPort=await freePort();
+    origin="http://127.0.0.1:"+port;
+    env.VA_PORT=String(port);env.VA_LLM_PORT=String(llmPort);
+    status("Starting local assistant…");
+    child=spawn(python,["-m","server.desktop"],{cwd:source,env,windowsHide:true,detached:process.platform!=="win32",stdio:["pipe","pipe","pipe"]});
+    child.stdout.on("data",b=>status("Starting local assistant…",b.toString()));
+    child.stderr.on("data",b=>status("Starting local assistant…",b.toString()));
+    child.on("error",e=>{status("Backend failed",e.message);});
+    child.on("exit",code=>{child=null;ready=false;if(!quitting){started=false;win?.loadFile(path.join(__dirname,"setup.html")).then(()=>status("Local server stopped","Exit code "+code));}});
+    for(let n=0;n<160&&!quitting;n++){
+      if(!child)throw Error("Backend stopped");
+      try{const r=await fetch(origin+"/healthz",{signal:AbortSignal.timeout(700)});if(r.ok){ready=true;break;}}catch{}
+      await delay(250);
+    }
+    if(!ready){if(quitting)return;throw Error("Local backend did not become ready.");}
+    if(!quitting)await win.loadURL(origin);
+    if(smoke&&!quitting){
+      const valid=await win.webContents.executeJavaScript("Boolean(document.getElementById('modelSelect') && document.getElementById('micBtn') && document.getElementById('modelManager'))");
+      if(!valid)throw Error("Desktop UI elements missing");
+      console.log("DESKTOP_SMOKE_PASS "+origin);
+      if(process.env.VA_DESKTOP_SMOKE_RESULT)fs.writeFileSync(process.env.VA_DESKTOP_SMOKE_RESULT,JSON.stringify({port,llmPort}));
+      app.quit();
+    }
+  }catch(e){started=false;status("Setup failed — retry below",e.message);if(child)child.stdin.end();if(smoke){process.exitCode=1;app.quit();}}
+}
+function isLocal(url){try{return !!origin&&new URL(url).origin===origin}catch{return false}}
+function createWindow(){
+  win=new BrowserWindow({width:1280,height:850,minWidth:780,minHeight:600,backgroundColor:"#090d12",title:"Virtual Assistant",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith("https://"))shell.openExternal(url);return {action:"deny"};});
+  win.webContents.on("will-navigate",(e,url)=>{if(!isLocal(url)){e.preventDefault();if(url.startsWith("https://"))shell.openExternal(url);}});
+  session.defaultSession.setPermissionCheckHandler((_wc,permission,requestingOrigin)=>permission==="media"&&isLocal(requestingOrigin));
+  session.defaultSession.setPermissionRequestHandler((wc,permission,callback,details)=>{
+    const requesting=details.requestingUrl||wc.getURL();
+    if(permission!=="media"||!isLocal(requesting)||details.mediaTypes?.includes("video"))return callback(false);
+    if(process.platform==="darwin"&&systemPreferences.getMediaAccessStatus("microphone")!=="granted")
+      systemPreferences.askForMediaAccess("microphone").then(callback,()=>callback(false));
+    else callback(true);
+  });
+  win.loadFile(path.join(__dirname,"setup.html")).then(()=>prepare());
+}
+ipcMain.on("retry-setup",e=>{if(e.sender===win?.webContents&&e.sender.getURL().startsWith("file:"))prepare();});
+app.on("before-quit",e=>{
+  if(quitting)return;
+  if(!child&&!setupChild)return;
+  e.preventDefault();quitting=true;
+  if(setupChild){
+    if(process.platform==="win32")spawn("taskkill",["/PID",String(setupChild.pid),"/T","/F"],{windowsHide:true,stdio:"ignore"});
+    else try{process.kill(-setupChild.pid,"SIGTERM")}catch{}
+  }
+  if(child){
+    const proc=child;
+    proc.stdin.end(); // Python observes EOF and gracefully stops its LLM child.
+    const timer=setTimeout(()=>{
+      if(proc.exitCode===null){
+        if(process.platform==="win32")spawn("taskkill",["/PID",String(proc.pid),"/T","/F"],{windowsHide:true,stdio:"ignore"});
+        else try{process.kill(-proc.pid,"SIGKILL")}catch{}
+      }
+      app.quit();
+    },12000);
+    proc.once("exit",()=>{clearTimeout(timer);app.quit();});
+  }else app.quit();
+});
+app.on("window-all-closed",()=>app.quit());
+if(!app.requestSingleInstanceLock())app.quit();
+else{app.on("second-instance",()=>{if(win){if(win.isMinimized())win.restore();win.focus();}});app.whenReady().then(createWindow);}

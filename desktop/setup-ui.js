@@ -1,0 +1,1 @@
+window.desktopSetup.onStatus(({text,detail})=>{document.getElementById("status").textContent=text;const el=document.getElementById("log");el.textContent=detail;el.scrollTop=el.scrollHeight;document.getElementById("retry").hidden=!/failed|stopped/i.test(text)});document.getElementById("retry").onclick=()=>{document.getElementById("retry").hidden=true;window.desktopSetup.retry()};

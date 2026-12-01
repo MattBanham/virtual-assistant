@@ -204,9 +204,9 @@ async def ensure_llm(model_id):
 async def lifespan(app):
     global warming
     DATA.joinpath("logs").mkdir(parents=True, exist_ok=True)
-    warming = asyncio.create_task(warm_speech())
+    warming = None if os.getenv("VA_SKIP_WARMUP")=="1" else asyncio.create_task(warm_speech())
     yield
-    warming.cancel()
+    if warming is not None: warming.cancel()
     await stop_llm()
     SPEECH.shutdown(wait=False, cancel_futures=True)
 
@@ -400,6 +400,7 @@ async def static(asset: str):
     if asset not in {"main.js", "conversation.js", "style.css", "AI_Assistant.glb", "vendor/three.min.js", "vendor/GLTFLoader.js", "vendor/OrbitControls.js"}:
         raise HTTPException(404)
     target = ROOT / asset
+    if asset == "AI_Assistant.glb" and not target.is_file(): target = DATA / asset
     if not target.is_file():
         raise HTTPException(404)
     return FileResponse(target)

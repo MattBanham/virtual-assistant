@@ -1,0 +1,82 @@
+{
+  "name": "virtual-assistant",
+  "version": "0.1.0",
+  "description": "On-device conversational AI",
+  "author": "Matthew Banham",
+  "license": "Apache-2.0",
+  "main": "desktop/main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir --publish never",
+    "dist": "electron-builder --publish never",
+    "test": "node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check conversation.js && node --check main.js"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.mattbanham.virtualassistant",
+    "productName": "Virtual Assistant",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": ".",
+        "to": "backend",
+        "filter": [
+          "server/**/*.py",
+          "setup.py",
+          "requirements-*.txt",
+          "index.html",
+          "main.js",
+          "conversation.js",
+          "style.css",
+          "vendor/**/*",
+          "LICENSE",
+          "THIRD_PARTY_NOTICES.md"
+        ]
+      },
+      {
+        "from": "desktop-runtime",
+        "to": "runtime",
+        "filter": [
+          "uv",
+          "uv.exe",
+          "LICENSE*"
+        ]
+      }
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "The assistant transcribes speech locally when you start the microphone."
+      }
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility"
+    }
+  }
+}

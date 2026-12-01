@@ -6,7 +6,15 @@ A real-time voice assistant with an animated 3D character, local LLMs, Kokoro sp
 
 > Early preview. The MLX path has been exercised on an Apple Silicon MacBook Air. Windows and Linux adapters are implemented but must be validated on those systems before a stable release. Inference speed depends on hardware and model.
 
-## Quick start
+## Desktop preview
+
+Download the installer for your platform from a release when available: macOS DMG (Apple Silicon or Intel), Windows x64 NSIS installer, or Linux x64 AppImage. Launch Virtual Assistant from your applications menu. First launch automatically provisions a Python 3.12 environment using bundled uv, installs the appropriate inference libraries and finds or installs llama.cpp. This requires internet access and several gigabytes of disk space. Download one recommended model in the application; existing weights are reused. After installation and model downloads inference is local. Closing the app stops its own backend and language model. No browser tab or terminal is required.
+
+macOS development builds are unsigned/not notarized; Windows preview builds are unsigned. Linux AppImage may require FUSE or extraction mode. Windows and Linux packages are preview builds pending interactive microphone/GPU testing. The app uses an embedded Chromium window (Electron) and loopback-only child processes on automatically selected ports.
+
+For a custom head place `AI_Assistant.glb` in the application data directory described below.
+
+## Run from source
 
 Install [Python 3.12](https://www.python.org/downloads/) and download or clone this repository. In its folder run:
 
@@ -20,7 +28,7 @@ python3.12 setup.py
 py -3.12 setup.py
 ```
 
-This creates a local Python environment, reuses a compatible installed llama-server or downloads an official checksum-verified llama.cpp build, then opens the assistant in your browser. On Windows/Linux the default runtime is CPU; use `--acceleration vulkan` if you have a compatible GPU and Vulkan drivers, or supply your own CUDA/ROCm/Vulkan llama-server with `VA_LLAMA_SERVER`. The Linux prebuilt runtime targets Ubuntu-compatible distributions. If a binary is incompatible, use an official build for your OS. Install OS audio libraries if required by your distribution. No native installer is required for this source preview.
+This creates a local Python environment, reuses a compatible installed llama-server or downloads an official checksum-verified llama.cpp build, then opens the assistant in your browser. On Windows/Linux the default runtime is CPU; use `--acceleration vulkan` if you have a compatible GPU and Vulkan drivers, or supply your own CUDA/ROCm/Vulkan llama-server with `VA_LLAMA_SERVER`. The Linux prebuilt runtime targets Ubuntu-compatible distributions. If a binary is incompatible, use an official build for your OS. Install OS audio libraries if required by your distribution. This is the browser-based developer fallback, not the normal desktop installation path.
 
 On first run the speech models download into local caches. Open **Get or import a model** in Configuration, choose a recommended model, and let it download. If you already have models, they appear automatically. Press **Load**, then **Start conversation** and grant microphone access. The microphone waits for detected speech and silence, then sends the utterance to local Whisper. You can type instead.
 
@@ -68,6 +76,17 @@ The built-in procedural character requires no asset download. To use the origina
 Local inference only; no telemetry, no accounts, no remote audio or prompt processing. Initial setup and optional model downloads access package repositories, GitHub and Hugging Face. The application and LLM server bind to loopback; do not expose them to a network. Voice interruption during playback is optional and experimental. Speech endpointing and transcription are local, not a cloud streaming API.
 
 ## Development
+
+Build the desktop app with Python 3.12 and Node.js 22+:
+
+```sh
+npm ci
+python3.12 scripts/bundle_uv.py
+npm run dist
+```
+
+The platform-specific installer appears in `dist/`. Run `npm start` for the desktop development shell. GitHub Actions builds installer artifacts on macOS, Windows and Linux and runs source and backend smoke tests. This does not establish real-world microphone or GPU performance.
+
 
 `python -m unittest discover -s tests` runs model discovery tests in the installed environment. The two front-end files can be checked with Node's `--check`. See CONTRIBUTING.md for platform validation. The project contains no model weights, historical proprietary implementation or local logs.
 

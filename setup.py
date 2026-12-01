@@ -19,7 +19,7 @@ import zipfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
-VENV=ROOT/".venv"
+VENV=Path(os.getenv("VA_VENV_DIR",str(ROOT/".venv")))
 PIN="b12887"
 API="https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/"+PIN
 PYTHON=VENV/("Scripts/python.exe" if os.name=="nt" else "bin/python")
@@ -27,13 +27,13 @@ def run(args,**kwargs):
     subprocess.run([str(a) for a in args],check=True,**kwargs)
 def venv():
     if not PYTHON.is_file():
-        uv=shutil.which("uv")
+        uv=os.getenv("VA_UV") or shutil.which("uv")
         if uv:
             run([uv,"venv","--python",sys.executable,VENV])
         else:
             run([sys.executable,"-m","venv",VENV])
     req="requirements-mlx.txt" if platform.system()=="Darwin" and platform.machine().lower()=="arm64" and os.getenv("VA_SPEECH_BACKEND")!="portable" else "requirements-portable.txt"
-    uv=shutil.which("uv")
+    uv=os.getenv("VA_UV") or shutil.which("uv")
     if uv:run([uv,"pip","install","--python",PYTHON,"-r",ROOT/req])
     else:run([PYTHON,"-m","pip","install","-r",ROOT/req])
 def runtime_dir():

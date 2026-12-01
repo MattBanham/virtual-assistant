@@ -1,0 +1,32 @@
+"""Launch the built desktop executable against installed CI Python and verify clean exit."""
+import json
+import os
+import platform
+import socket
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+dist=ROOT/"dist"
+system=platform.system()
+if system=="Darwin":
+    exe=next(dist.glob("mac*/Virtual Assistant.app/Contents/MacOS/Virtual Assistant"))
+    args=[str(exe)]
+elif system=="Windows":
+    exe=next(dist.glob("win*/Virtual Assistant.exe"))
+    args=[str(exe)]
+else:
+    exe=next(dist.glob("linux*/virtual-assistant"))
+    args=["xvfb-run","-a",str(exe),"--no-sandbox"]
+with tempfile.TemporaryDirectory() as tmp:
+    result=Path(tmp)/"smoke.json"
+    env={**os.environ,"VA_DESKTOP_SMOKE":"1","VA_DESKTOP_TEST_PYTHON":sys.executable,"VA_DESKTOP_SMOKE_RESULT":str(result),"VA_SKIP_WARMUP":"1","VA_DATA_DIR":tmp}
+    proc=subprocess.run(args,env=env,timeout=100)
+    if not result.is_file():raise RuntimeError(f"Desktop smoke did not report success; exit {proc.returncode}")
+    record=json.loads(result.read_text())
+    for p in (record["port"],record["llmPort"]):
+        with socket.socket() as s:
+            assert s.connect_ex(("127.0.0.1",p))!=0,f"Desktop port {p} is still listening"
+    assert proc.returncode==0,proc.returncode
+    print("Packaged desktop window, backend launch and shutdown passed.")
