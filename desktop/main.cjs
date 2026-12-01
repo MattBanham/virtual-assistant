@@ -102,6 +102,27 @@ async function prepare(){
       if(!valid)throw Error("Desktop UI elements missing");
       const revision=await win.webContents.executeJavaScript("typeof THREE !== 'undefined' ? THREE.REVISION : null");
       if(revision!=="187")throw Error("Three.js bundle missing or unexpected revision: "+revision);
+      if(process.env.VA_DESKTOP_TEST_AVATAR==="1"){
+        const result=await win.webContents.executeJavaScript(`(async()=>{
+          const deadline=Date.now()+20000;
+          while(Date.now()<deadline && !allMeshes.some(m=>m.userData.isNeuralNet)) await new Promise(r=>setTimeout(r,100));
+          await appearanceReady;
+          const brain=()=>allMeshes.filter(m=>m.userData.isNeuralNet);
+          if(!brain().length||!facePoints) throw Error("Real character not loaded");
+          const check=(v)=>brain().every(m=>m.visible===v);
+          const checkbox=document.getElementById("neuralBrainToggle");
+          const mode=document.getElementById("renderModeToggle");
+          if(checkbox.checked||!check(false))throw Error("Brain not hidden by default");
+          mode.click();if(!check(false))throw Error("Brain appeared in point cloud");
+          checkbox.click();await appearanceWrite;if(!check(true))throw Error("Brain toggle did not show asset");
+          const saved=await fetch("/v1/appearance").then(r=>r.json());
+          if(!saved.show_neural_brain)throw Error("Brain preference not persisted");
+          mode.click();if(!check(true))throw Error("Brain visibility lost on render mode change");
+          checkbox.click();await appearanceWrite;if(!check(false))throw Error("Brain toggle did not hide asset");
+          return {brainMeshes:brain().length,faceMorphs:Object.keys(facePoints.morphTargetDictionary).length};
+        })()`);
+        console.log("REAL_AVATAR_SMOKE_PASS",JSON.stringify(result));
+      }
       console.log("DESKTOP_SMOKE_PASS "+origin);
       if(process.env.VA_DESKTOP_SMOKE_RESULT)fs.writeFileSync(process.env.VA_DESKTOP_SMOKE_RESULT,JSON.stringify({port,llmPort}));
       app.quit();

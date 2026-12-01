@@ -55,7 +55,7 @@ def main():
                     time.sleep(.25)
             else:
                 raise RuntimeError(f"Backend readiness timeout; last error: {last}")
-            for endpoint in ("/","/v1/catalog","/v1/models","/v1/voices","/main.js"):
+            for endpoint in ("/","/v1/catalog","/v1/models","/v1/voices","/v1/appearance","/main.js"):
                 get(p,endpoint,15)
                 print(f"GET {endpoint}: OK",flush=True)
             print("Backend and API smoke tests passed",flush=True)

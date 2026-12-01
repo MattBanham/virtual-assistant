@@ -96,3 +96,7 @@ The platform-specific installer appears in `dist/`. Run `npm start` for the desk
 Built by Matthew Banham. More projects: [matt-os.com](https://matt-os.com), [Arc by Orqara](https://orqara.com), [VoiceScript](https://voicescript.com). Follow development on [X](https://x.com/mabanham).
 
 Thanks to the maintainers of [llama.cpp](https://github.com/ggml-org/llama.cpp), [MLX](https://github.com/ml-explore/mlx), [mlx-audio](https://github.com/Blaizzy/mlx-audio), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad), [Three.js](https://github.com/mrdoob/three.js), and the model authors and quantizers linked above.
+
+The optional neural brain is hidden by default; toggle **Show neural brain** under Character & audio tools. The setting is stored in the local application data directory, so it persists across desktop restarts and port changes.
+
+See [character rig notes](docs/character-rig.md) for the planned tongue morphs and phoneme timing interface.

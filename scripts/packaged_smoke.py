@@ -6,6 +6,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import shutil
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 dist=ROOT/"dist"
@@ -23,6 +24,10 @@ with tempfile.TemporaryDirectory() as tmp:
     result=Path(tmp)/"smoke.json"
     (Path(tmp)/"profile").mkdir()
     env={**os.environ,"VA_DESKTOP_SMOKE":"1","VA_DESKTOP_TEST_PYTHON":sys.executable,"VA_DESKTOP_SMOKE_RESULT":str(result),"VA_DESKTOP_SMOKE_PROFILE":str(Path(tmp)/"profile"),"VA_STARTUP_DIAGNOSTICS":"1","VA_SKIP_WARMUP":"1","VA_DATA_DIR":tmp}
+    avatar=os.getenv("VA_TEST_AVATAR_FILE")
+    if avatar:
+        shutil.copyfile(avatar,Path(tmp)/"AI_Assistant.glb")
+        env["VA_DESKTOP_TEST_AVATAR"]="1"
     proc=subprocess.run(args,env=env,timeout=100)
     if not result.is_file():raise RuntimeError(f"Desktop smoke did not report success; exit {proc.returncode}")
     record=json.loads(result.read_text())

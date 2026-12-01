@@ -24,6 +24,30 @@ let facePoints; // The main head mesh with morph targets
 let allMeshes = []; // Store all meshes for rendering
 const visemeSlider = document.getElementById('visemeSlider');
 let usePointCloud = false; // Render mode: false = wireframe, true = point cloud
+let showNeuralBrain = false;
+const brainToggle = document.getElementById("neuralBrainToggle");
+let appearanceRevision = 0;
+function setBrainVisibility(show) {
+    showNeuralBrain = Boolean(show);
+    brainToggle.checked = showNeuralBrain;
+    allMeshes.forEach(obj => {
+        if (obj.userData.isNeuralNet) obj.visible = showNeuralBrain;
+    });
+}
+const appearanceReady = fetch("/v1/appearance", {cache:"no-store"})
+    .then(r => {if(!r.ok) throw Error("Appearance settings unavailable"); return r.json();})
+    .then(settings => {if(!appearanceRevision) setBrainVisibility(settings.show_neural_brain === true);})
+    .catch(e => console.warn(e.message));
+let appearanceWrite = Promise.resolve();
+brainToggle.addEventListener("change", () => {
+    appearanceRevision++;
+    setBrainVisibility(brainToggle.checked);
+    const show = showNeuralBrain;
+    appearanceWrite = appearanceWrite.catch(()=>{}).then(async () => {
+        const response = await fetch("/v1/appearance", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({show_neural_brain:show})});
+        if(!response.ok) throw Error("Could not save character preference");
+    }).catch(e=>console.warn(e.message));
+});
 
 let streamingActiveSources = new Set();
 let streamingAbortController = null;
@@ -78,7 +102,7 @@ loader.load(modelUrl, function (gltf) {
             // Determine color based on mesh name
             const meshName = child.name.toLowerCase();
             const isPupil = meshName.includes('pupil');
-            const isNeuralNet = meshName.includes('neural') || meshName.includes('net');
+            const isNeuralNet = /neural[_ -]?net|neural[_ -]?brain|^brain(?:[_ -]|$)/i.test(meshName);
             const isHead = meshName.includes('head');
 
             let pointColor, pointSize;
@@ -117,7 +141,9 @@ loader.load(modelUrl, function (gltf) {
             // ------------------------------------------------------------------
 
             // Start with Mesh (wireframe) by default
-            const points = new THREE.Mesh(geometry, wireframeMaterial);
+            const points = usePointCloud ? new THREE.Points(geometry, pointsMaterial) : new THREE.Mesh(geometry, wireframeMaterial);
+            points.name = child.name;
+            points.visible = !isNeuralNet || showNeuralBrain;
 
             // Position, rotation, and scale
             points.position.copy(child.position);
@@ -229,6 +255,8 @@ document.getElementById('renderModeToggle').addEventListener('change', (event) =
                 newPoints.morphTargetDictionary = obj.morphTargetDictionary;
                 newPoints.morphTargetInfluences = obj.morphTargetInfluences;
                 newPoints.userData = obj.userData;
+                newPoints.name = obj.name;
+                newPoints.visible = obj.visible;
 
                 scene.remove(obj);
                 scene.add(newPoints);
@@ -252,6 +280,8 @@ document.getElementById('renderModeToggle').addEventListener('change', (event) =
                 newMesh.morphTargetDictionary = obj.morphTargetDictionary;
                 newMesh.morphTargetInfluences = obj.morphTargetInfluences;
                 newMesh.userData = obj.userData;
+                newMesh.name = obj.name;
+                newMesh.visible = obj.visible;
 
                 scene.remove(obj);
                 scene.add(newMesh);
@@ -448,7 +478,7 @@ document.getElementById('audioFile').addEventListener('change', async (event) =>
 });
 
 // Analyze audio and generate lip sync data
-function generateLipSyncFromBuffer(buffer, offsetSeconds = 0, reset = false) {
+function generateLipSyncFromBuffer(buffer, offsetSeconds = 0, reset = false, phonemes = []) {
     if (!buffer) return;
     if (reset) {
         lipSyncData = [];
@@ -461,6 +491,7 @@ function generateLipSyncFromBuffer(buffer, offsetSeconds = 0, reset = false) {
 
     let previousViseme = 'sil';
     let previousIntensity = 0;
+    let phonemeIndex = 0;
 
     for (let i = 0; i < channelData.length - frameSize; i += hopSize) {
         const frame = channelData.slice(i, i + frameSize);
@@ -474,7 +505,11 @@ function generateLipSyncFromBuffer(buffer, offsetSeconds = 0, reset = false) {
         }
 
         const time = offsetSeconds + i / sampleRate;
-        lipSyncData.push({ time, viseme, intensity });
+        const relativeTime = i / sampleRate;
+        while (phonemeIndex < phonemes.length && phonemes[phonemeIndex].end <= relativeTime) phonemeIndex++;
+        const aligned = phonemes[phonemeIndex];
+        const phoneme = aligned && aligned.start <= relativeTime && relativeTime < aligned.end ? aligned.phoneme : null;
+        lipSyncData.push({ time, viseme, intensity, phoneme });
         previousViseme = viseme;
         previousIntensity = intensity;
     }
@@ -764,7 +799,7 @@ function updateNeuralNetColors(time) {
     const spawnChance = NEURON_FIRE_CHANCE * (delta / 16.67); // normalize to ~60fps
 
     allMeshes.forEach(obj => {
-        if (!obj.userData || !obj.userData.isNeuralNet || !obj.material || !obj.material.color) return;
+        if (!obj.visible || !obj.userData || !obj.userData.isNeuralNet || !obj.material || !obj.material.color) return;
 
         const phase = obj.userData.neuronPhase || 0;
         const pulse = (Math.sin(pulseTime + phase) + 1) * 0.5; // 0-1

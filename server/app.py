@@ -13,6 +13,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
+from .phonemes import mlx_timings
 
 import httpx
 import numpy as np
@@ -97,9 +99,23 @@ def generate_tts(text, voice, speed):
     if not APPLE_MLX:
         return portable_speech.generate(speech_text(text), voice, speed)
     model = load_kokoro()
-    kwargs = dict(voice=voice, speed=speed, lang_code=voice[0])
-    # Sentence-sized chunks are streamed individually; don't require model-specific streaming flags.
-    return model.generate(speech_text(text), **kwargs)
+    return generate_timed_mlx(model, speech_text(text), voice, speed)
+
+def generate_timed_mlx(model, text, voice, speed):
+    # The pinned MLX Kokoro pipeline exposes duration predictions; its high-level
+    # generate wrapper discards them. Keep the same pipeline/audio computation.
+    pipeline = model._get_pipeline(voice[0])
+    rate = int(model.sample_rate)
+    for result in pipeline(text, voice=voice, speed=speed):
+        if result.audio is None:
+            continue
+        audio = result.audio
+        count = int(audio.shape[-1])
+        if not count:
+            continue
+        durations = result.pred_dur.tolist() if result.pred_dur is not None else None
+        timings = mlx_timings(result.phonemes, durations, model.vocab, count, rate)
+        yield SimpleNamespace(audio=audio.reshape(-1), sample_rate=rate, phonemes=timings)
 
 def next_audio(generator):
     try:
@@ -110,7 +126,7 @@ def next_audio(generator):
     rate = int(result.sample_rate)
     buf = io.BytesIO()
     sf.write(buf, data, rate, format="WAV", subtype="PCM_16")
-    return {"type": "chunk", "audio_base64": base64.b64encode(buf.getvalue()).decode(), "sample_rate": rate, "duration_seconds": len(data)/rate}
+    return {"type": "chunk", "audio_base64": base64.b64encode(buf.getvalue()).decode(), "sample_rate": rate, "duration_seconds": len(data)/rate, "phonemes": getattr(result,"phonemes",[])}
 
 def transcribe(audio):
     if not APPLE_MLX:
@@ -229,6 +245,34 @@ class ChatRequest(BaseModel):
     model: str
     messages: list[dict]
     reasoning: bool = False
+
+class AppearanceSettings(BaseModel):
+    show_neural_brain: bool = False
+
+appearance_lock = threading.Lock()
+def read_appearance():
+    with appearance_lock:
+        try:
+            return AppearanceSettings.model_validate_json((DATA / "appearance.json").read_text())
+        except (OSError, ValueError):
+            return AppearanceSettings()
+
+def write_appearance(settings):
+    with appearance_lock:
+        DATA.mkdir(parents=True, exist_ok=True)
+        target = DATA / "appearance.json"
+        tmp = target.with_suffix(".tmp")
+        tmp.write_text(settings.model_dump_json())
+        tmp.replace(target)
+        return settings
+
+@app.get("/v1/appearance")
+async def appearance():
+    return await asyncio.to_thread(read_appearance)
+
+@app.post("/v1/appearance")
+async def save_appearance(settings: AppearanceSettings):
+    return await asyncio.to_thread(write_appearance, settings)
 
 @app.get("/healthz")
 async def health():

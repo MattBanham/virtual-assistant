@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import os
 import urllib.request
 from .runtime import DATA
+from .phonemes import portable_timings
 
 BASE="https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/"
 PRESETS=["af_heart","af_bella","af_nicole","af_sarah","af_sky","af_alloy","af_aoede","af_jessica","af_kore","af_nova","af_river","am_adam","am_echo","am_eric","am_fenrir","am_liam","am_michael","am_onyx","am_puck","am_santa","bf_alice","bf_emma","bf_isabella","bf_lily","bm_daniel","bm_fable","bm_george","bm_lewis"]
@@ -33,8 +34,8 @@ def load_kokoro():
     return kokoro
 def generate(text,voice,speed):
     model=load_kokoro()
-    samples,rate=model.create(text,voice=voice,speed=speed,lang="en-gb" if voice.startswith("b") else "en-us")
-    yield SimpleNamespace(audio=samples,sample_rate=rate)
+    samples,rate,timings=model.create_timed(text,voice=voice,speed=speed,lang="en-gb" if voice.startswith("b") else "en-us")
+    yield SimpleNamespace(audio=samples,sample_rate=rate,phonemes=portable_timings(timings,len(samples)/rate))
 def transcribe(audio):
     global whisper
     from faster_whisper import WhisperModel
