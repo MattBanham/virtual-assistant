@@ -44,6 +44,7 @@
           "style.css",
           "vendor/**/*",
           "LICENSE",
+          "NOTICE",
           "THIRD_PARTY_NOTICES.md",
           "speech-motion.js",
           "desktop-view.js"

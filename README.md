@@ -91,6 +91,10 @@ The platform-specific installer appears in `dist/`. Run `npm start` for the desk
 
 `python -m unittest discover -s tests` runs model discovery tests in the installed environment. The two front-end files can be checked with Node's `--check`. See CONTRIBUTING.md for platform validation. The project contains no model weights, historical proprietary implementation or local logs.
 
+## License
+
+Licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for attribution and [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.
+
 ## Credits
 
 Built by Matthew Banham. More projects: [matt-os.com](https://matt-os.com), [Arc by Orqara](https://orqara.com), [VoiceScript](https://voicescript.com). Follow development on [X](https://x.com/mabanham).
