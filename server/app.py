@@ -438,10 +438,10 @@ async def index():
 @app.get("/{asset:path}")
 async def static(asset: str):
     # Explicit allowlist: no source, logs, model cache or configuration exposure.
-    if asset not in {"main.js", "speech-motion.js", "conversation.js", "style.css", "AI_Assistant.glb", "Tongue.glb", "Teeth.glb", "vendor/three.min.js"}:
+    if asset not in {"main.js", "speech-motion.js", "desktop-view.js", "conversation.js", "style.css", "AI_Assistant.glb", "Tongue.glb", "Teeth.glb", "MouthInterior.glb", "vendor/three.min.js"}:
         raise HTTPException(404)
     target = ROOT / asset
-    if asset in {"AI_Assistant.glb","Tongue.glb","Teeth.glb"} and not target.is_file(): target = DATA / asset
+    if asset in {"AI_Assistant.glb","Tongue.glb","Teeth.glb","MouthInterior.glb"} and not target.is_file(): target = DATA / asset
     if not target.is_file():
         raise HTTPException(404)
     return FileResponse(target)

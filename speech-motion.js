@@ -110,6 +110,120 @@ function sample(segments,t,energy=.09){
  head.CheekSquint_L=effort*.25;head.CheekSquint_R=effort*.22;
  return {head,tongue:tong,visible:vis>.075&&head.JawOpen>.065,closed,voiced};
 }
-const api={poses:P,compile,sample};
+// A bounded, non-destructive expression overlay. Keep contact consonants,
+ // rounded vowels and very open jaw shapes on the approved speech rig.
+const EMOTIONS={
+ smile:{smile:.29,cheek:.07,brow:.09,duration:1.75},
+ wink:{smile:.24,cheek:.055,brow:.045,duration:1.35},
+ happy:{smile:.39,cheek:.13,brow:.13,duration:2.0},
+ beam:{smile:.39,cheek:.14,brow:.13,duration:2.0},
+ excited:{smile:.36,cheek:.10,brow:.28,duration:2.15},
+ surprised:{smile:.08,cheek:.01,brow:.35,duration:1.65},
+ thoughtful:{smile:.04,cheek:.01,brow:.11,duration:1.7},
+ sad:{smile:0,cheek:0,brow:.15,frown:.16,duration:1.8}
+};
+function moodFor(text){
+ if(/(?:^|\s)[:;=]-?D(?=$|\s|[.!?,])/i.test(text))return "happy";
+ const groups=[
+ ["wink","😉"],
+ ["beam","😁"],
+ ["excited","🚀✨🌟⭐💫🎉🎊🔥🏆⚡🤩🥳🙌"],
+ ["happy","😄😃😀😂🤣😆"],
+ ["smile","🙂😊☺😌👍😍🥰❤️❤💖💙💚"],
+ ["surprised","😮😲😯😳🤯"],
+ ["thoughtful","🤔🧐💭"],
+ ["sad","😢😞😔😟😥😕"]
+ ];
+ for(const [mood,chars] of groups)if([...chars].some(c=>c!==String.fromCodePoint(0xfe0f)&&text.includes(c)))return mood;
+ return null;
+}
+function cueAt(cues,t){
+ let result=null;
+ for(const c of cues){
+  if(t<c.start||t>=c.end)continue;
+  const a=smooth((t-c.start)/.19)*smooth((c.end-t)/.35);
+  if(a>0&&(!result||c.start>=result.start))result={mood:c.mood,amount:a,start:c.start};
+ }
+ return result;
+}
+// A single deliberate left-eye wink per cue, independent of the smile
+// envelope. Never let an automatic blink close the other eye during it.
+function winkAt(cues,t){
+ let latest=null;
+ for(const c of cues){
+  if(c.mood!=="wink"||t<c.start||t>=c.end)continue;
+  if(!latest||c.start>=latest.start)latest=c;
+ }
+ if(!latest)return null;
+ const age=t-latest.start;
+ if(age>=.60)return null;
+ const value=age<.10?0:age<.22?smooth((age-.10)/.12):age<.36?1:1-smooth((age-.36)/.18);
+ return {left:clamp(value),right:0};
+}
+function expression(head,warmth=0,phase=0,closed=0,cue=null){
+ const out={...head},emotion=cue?EMOTIONS[cue.mood]:null,amount=emotion?clamp(cue.amount):0;
+ const round=clamp(Math.max(head.OH||0,head.OU||0,(head.LipsPucker||0)*2,(head.LipsFunnel||0)*2));
+ const contact=clamp(Math.max(closed,head.pp||0,head.ff||0,head.TH||0,head.ss||0));
+ const open=clamp((head.JawOpen||0)/.46);
+ const width=clamp(Math.max(head.LipsStretch_L||0,head.LipsStretch_R||0));
+ const gate=(1-round*.98)*(1-contact*.98)*(1-open*.78)*(1-width*.75);
+ const ordinary=clamp(warmth)*(.09+.04*(.5+.5*Math.sin(phase*.63)));
+ const smile=(ordinary*(1-amount)+(emotion?.smile||0)*amount)*gate;
+ const bias=.009*Math.sin(phase*.41+1.3)*gate*clamp(warmth)+(cue?.mood==="wink"?.035*amount*gate:0);
+ // Facial corner/cheek changes only; never overwrite the phoneme jaw,
+ // tongue, lip closure, or rounded-vowel weights. Lower teeth and gums
+ // therefore follow the same approved JawOpen value.
+ out.MouthSmile_L=clamp((head.MouthSmile_L||0)+smile+bias,0,emotion?.40:.12);
+ out.MouthSmile_R=clamp((head.MouthSmile_R||0)+smile-bias,0,emotion?.40:.12);
+ out.CheekSquint_L=clamp((head.CheekSquint_L||0)+smile*.22+(emotion?.cheek||0)*amount*gate*.5,0,.14);
+ out.CheekSquint_R=clamp((head.CheekSquint_R||0)+smile*.22+(emotion?.cheek||0)*amount*gate*.5,0,.14);
+ if(amount){
+  const brow=emotion.brow*amount;
+  out.BrowsU_L=Math.max(head.BrowsU_L||0,brow*(cue.mood==="thoughtful"?.45:.85));
+  out.BrowsU_R=Math.max(head.BrowsU_R||0,brow);
+  out.BrowsU_C=Math.max(head.BrowsU_C||0,brow*.6);
+  if(emotion.frown){
+   out.MouthFrown_L=(emotion.frown*amount)*gate;
+   out.MouthFrown_R=(emotion.frown*amount)*gate;
+  }
+ }
+ return out;
+}
+// An expression is not a held speech vowel. A distinct teeth-showing
+// grin uses a relaxed tongue instead of the lifted EE articulation.
+const TOOTHY={
+ head:{sil:.08,JawOpen:.105,LipsUpperOpen:.30,LipsLowerOpen:.14,LipsStretch_L:.13,LipsStretch_R:.13},
+ tongue:{BodyBack:.74,BodyLow:.28,JawFollow:.06}
+};
+const CLENCHED={
+ head:{JawOpen:0,LipsUpperOpen:.40,LipsLowerOpen:.26,LipsStretch_L:.16,LipsStretch_R:.16},
+ tongue:{BodyBack:.8,BodyLow:.3}
+};
+function expressionPose(target,warmth,phase,cue){
+ let head=target.head,tongue=target.tongue,visible=target.visible,clench=0;
+ const emotion=cue?.mood,amount=cue?clamp(cue.amount):0;
+ const idle=target.resting===true;
+ const relaxed=idle?1:(1-clamp((head.JawOpen||0)/.065))*
+  (1-clamp(Math.max(target.closed||0,head.pp||0,head.ff||0,head.TH||0,head.ss||0)))*
+  (1-clamp(target.voiced||0))*(visible?0:1);
+ if(amount&&relaxed>.01&&emotion==="beam"){
+  clench=amount*relaxed;
+  head=mixMap(head,CLENCHED.head,clench);
+  tongue=mixMap(tongue,CLENCHED.tongue,clench);
+  if(idle||clench>.1)visible=false;
+ }else if(amount&&relaxed>.01&&emotion==="happy"){
+  const reveal=amount*relaxed;
+  head=mixMap(head,TOOTHY.head,reveal);
+  tongue=mixMap(tongue,TOOTHY.tongue,reveal);
+  if(idle||reveal>.1)visible=false;
+ }else if(idle){
+  // End-of-turn cues change expression, not mouth opening.
+  if(amount)head=mixMap(head,P.REST[0],amount);
+  tongue={BodyBack:.74};visible=false;
+ }
+ return {...target,head:expression(head,warmth,phase,target.closed||0,cue),tongue,visible,clench};
+}
+const api={poses:P,compile,sample,expression,expressionPose,moodFor,cueAt,winkAt,emotions:EMOTIONS};
+
 if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.SpeechMotion=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

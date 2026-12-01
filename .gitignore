@@ -20,3 +20,10 @@ AI_Assistant.glb
 node_modules/
 dist/
 desktop-runtime/
+
+# Locally fitted character assets (not distributed with the source)
+Tongue.glb
+Teeth.glb
+MouthInterior.glb
+*.blend
+*.blend1

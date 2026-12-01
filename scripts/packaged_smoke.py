@@ -36,6 +36,10 @@ with tempfile.TemporaryDirectory() as tmp:
     if teeth:
         shutil.copyfile(teeth,Path(tmp)/"Teeth.glb")
         env["VA_DESKTOP_TEST_TEETH"]="1"
+    interior=os.getenv("VA_TEST_INTERIOR_FILE")
+    if interior:
+        shutil.copyfile(interior,Path(tmp)/"MouthInterior.glb")
+        env["VA_DESKTOP_TEST_INTERIOR"]="1"
     proc=subprocess.run(args,env=env,timeout=100)
     if not result.is_file():raise RuntimeError(f"Desktop smoke did not report success; exit {proc.returncode}")
     record=json.loads(result.read_text())

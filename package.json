@@ -1,6 +1,6 @@
 {
   "name": "virtual-assistant",
-  "version": "0.1.6",
+  "version": "0.1.18",
   "description": "On-device conversational AI",
   "author": "Matthew Banham",
   "license": "Apache-2.0",
@@ -10,7 +10,7 @@
     "start": "electron .",
     "pack": "electron-builder --dir --publish never",
     "dist": "electron-builder --publish never",
-    "test": "node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check conversation.js && node --check main.js && node --check vendor/three.min.js && node --check speech-motion.js && node tests/test_speech_motion.cjs",
+    "test": "node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check conversation.js && node --check main.js && node --check vendor/three.min.js && node --check speech-motion.js && node tests/test_speech_motion.cjs && node --check desktop-view.js",
     "build:renderer": "esbuild desktop/three-entry.js --bundle --minify --format=iife --global-name=THREE --legal-comments=inline --outfile=vendor/three.min.js"
   },
   "devDependencies": {
@@ -45,7 +45,8 @@
           "vendor/**/*",
           "LICENSE",
           "THIRD_PARTY_NOTICES.md",
-          "speech-motion.js"
+          "speech-motion.js",
+          "desktop-view.js"
         ]
       },
       {

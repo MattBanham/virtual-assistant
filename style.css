@@ -19,3 +19,56 @@
 #modelManager summary{color:var(--accent)}
 
 .character-status{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);z-index:1;color:var(--muted);font-size:13px;text-align:center;max-width:85%;pointer-events:none}.character-status[hidden]{display:none}
+
+/* Desktop mini view. Native title bar remains available for drag / close. */
+.header-actions{display:flex;align-items:center;gap:16px;min-width:0}
+.view-toggle{display:flex;align-items:center;gap:7px;border:1px solid var(--border);padding:8px 11px;font-size:12px;color:var(--text)}
+.view-toggle svg{width:17px;height:17px;flex-shrink:0}
+.view-toggle[hidden]{display:none}
+.mini-controls{display:none}
+body.mini-view{height:100vh;min-height:0;overflow:hidden}
+.mini-view header{height:42px;padding:0 12px;gap:8px}
+.mini-view .brand{gap:7px;min-width:0}
+.mini-view .brand h1{font-size:13px;letter-spacing:-.2px;white-space:nowrap}
+.mini-view .brand .logo{font-size:20px}
+.mini-view header p,.mini-view #connectionStatus{display:none}
+.mini-view .header-actions{gap:8px}
+.mini-view .view-toggle{font-size:11px;gap:4px;padding:5px 7px}
+.mini-view .view-toggle svg{width:14px;height:14px}
+.mini-view main{display:block;height:calc(100vh - 42px);padding:7px}
+.mini-view .sidebar{display:none}
+.mini-view .stage{height:100%;min-height:0;border-radius:13px}
+.mini-view .stage-top{top:9px;left:10px;right:10px;justify-content:flex-end}
+.mini-view .stage-top .eyebrow{display:none}
+.mini-view .stage-top #faceState{font-size:10px;padding:4px 8px;max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini-view .stage-bottom{padding:16px 9px 9px;background:linear-gradient(transparent,#0b1118 38%)}
+.mini-view .stage-bottom h2{font-size:14px;letter-spacing:0;margin-bottom:8px}
+.mini-view .stage-bottom p,.mini-view .stage-actions{display:none}
+.mini-view .wave{height:14px;margin-bottom:3px;gap:3px}
+.mini-view .wave i{width:3px}
+.mini-view .wave.active i{animation-name:mini-pulse}
+@keyframes mini-pulse{to{height:11px;opacity:1}}
+.mini-view .mini-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;pointer-events:auto}
+.mini-controls button{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:9px;padding:8px 3px;font-size:10px;font-weight:600;background:#19232d;color:var(--text)}
+.mini-controls button svg{height:19px;width:19px}
+.mini-controls button[aria-pressed=true]{background:#1f3d37;color:var(--accent);border-color:#438a7c}
+#miniMute[aria-pressed=true]{background:#382b30;color:#efb2b2;border-color:#80535d}
+.mini-view .character-status{top:39%;font-size:11px}
+@media(max-width:280px){.mini-view .brand h1{font-size:11px}.mini-view .view-toggle span{display:none}}
+
+.mini-view #fullSoundToggle{display:none}#fullSoundToggle[aria-pressed=true]{color:#efb2b2;border-color:#80535d}
+
+.mini-view .stage canvas{bottom:auto}
+
+/* The unused left side of the stage header keeps the three quick controls intact. */
+.mini-barge{display:none}
+.mini-view .stage-top{justify-content:space-between;gap:6px}
+.mini-view .mini-barge{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;min-height:23px;border-radius:20px;border:1px solid var(--border);background:#111820bd;color:var(--muted);font-size:10px;font-weight:600;pointer-events:auto;flex-shrink:0}
+.mini-view .mini-barge:hover,.mini-view .mini-barge:focus-visible{border-color:var(--accent)}
+.mini-barge-switch{display:inline-flex;align-items:center;width:18px;height:10px;padding:2px;border-radius:8px;background:#34434c;flex-shrink:0}
+.mini-barge-switch::after{content:"";width:6px;height:6px;border-radius:50%;background:#a1afb8;transition:transform .12s ease}
+.mini-view .mini-barge[aria-pressed=true]{color:var(--accent);border-color:#438a7c;background:#162d2b}
+.mini-barge[aria-pressed=true] .mini-barge-switch{background:#347c6d}
+.mini-barge[aria-pressed=true] .mini-barge-switch::after{background:var(--accent);transform:translateX(8px)}
+.mini-view .stage-top #faceState{min-width:0;max-width:57%}
+@media(prefers-reduced-motion:reduce){.mini-barge-switch::after{transition:none}}

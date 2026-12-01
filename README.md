@@ -73,7 +73,7 @@ The stage stays clear while the detailed character loads. If no character is ins
 
 ## Privacy
 
-Local inference only; no telemetry, no accounts, no remote audio or prompt processing. Initial setup and optional model downloads access package repositories, GitHub and Hugging Face. The application and LLM server bind to loopback; do not expose them to a network. Voice interruption during playback is optional and experimental. Speech endpointing and transcription are local, not a cloud streaming API.
+Local inference only; no telemetry, no accounts, no remote audio or prompt processing. Initial setup and optional model downloads access package repositories, GitHub and Hugging Face. The application and LLM server bind to loopback; do not expose them to a network. Voice interruption during playback is enabled by default and can be turned off. Speech endpointing and transcription are local, not a cloud streaming API.
 
 ## Development
 
@@ -97,8 +97,15 @@ Built by Matthew Banham. More projects: [matt-os.com](https://matt-os.com), [Arc
 
 Thanks to the maintainers of [llama.cpp](https://github.com/ggml-org/llama.cpp), [MLX](https://github.com/ml-explore/mlx), [mlx-audio](https://github.com/Blaizzy/mlx-audio), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx), [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [Whisper](https://github.com/openai/whisper), [Silero VAD](https://github.com/snakers4/silero-vad), [Three.js](https://github.com/mrdoob/three.js), and the model authors and quantizers linked above.
 
-The optional neural brain is hidden by default; toggle **Show neural brain** under Character & audio tools. The setting is stored in the local application data directory, so it persists across desktop restarts and port changes.
+The optional neural brain is hidden by default; toggle **Show neural brain** under Character appearance. The setting is stored in the local application data directory, so it persists across desktop restarts and port changes.
 
-See [character rig notes](docs/character-rig.md) for the planned tongue morphs and phoneme timing interface.
+See [character rig notes](docs/character-rig.md) for the tongue morphs and phoneme timing interface.
 
 The local character preview supports independently timed jaw, lip and tongue coarticulation with audio-energy modulation and an optional fitted dental rig. See the character rig notes for the local asset requirements.
+
+### Mini view
+Use **Mini view** in the desktop toolbar to shrink the same conversation into a floating top-right window. Mic, sound and Stop controls remain available; **Expand** restores the previous window. Sound mute affects playback, not the microphone. Mic off stops audio capture. Drag the native title bar to reposition the mini window. Closing it quits the assistant as usual.
+
+The mini-view **Interrupt** switch shares the full-view voice interruption setting. It is on by default; it permits speaking over the assistant when the microphone is already on. The Stop button remains the immediate manual interrupt. The switch never enables the microphone itself.
+
+The character supports silent emoji-driven expressions (🙂, 😄, 🚀, ✨, 🤔 and related cues). Speech articulation is preserved, and joyful expressions can reveal the teeth during pauses.

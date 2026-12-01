@@ -37,3 +37,29 @@ Local Teeth.glb contains 12 upper and 12 lower rounded crowns fitted to the same
 
 ## Coarticulation preview
 25 calibrated articulation poses separate OH, OO, UH and AW. SpeechMotion uses actual Kokoro phoneme intervals, distinct lip/jaw/tongue anticipation and release windows, audio RMS to moderate vowel jaw opening, explicit bilabial closure, and a constrained tongue protrusion/retraction. The same JavaScript sampler generated the 60 fps Blender review against a 9.9-second Kokoro recording. All 610 sampled frames have zero detected surface intersections after the revised constraints. This is one review clip, not a guarantee for every possible utterance. Pitch-conditioned and larger head/expression motion are deferred until visual approval.
+
+## Complete oral cavity preview
+Local MouthInterior.glb adds a continuous open-front oral chamber, rear wall, upper and lower gum ridges. The upper gum is fixed, the lower gum shares JawOpen with the dental arch, and the chamber follows nine existing facial morphs (jaw, rounded vowels, lip funnel/pucker, bilateral stretch, velar/nasal palate movement). A subdued rear backing and depth masks keep the interior behind the face, teeth and tongue. The 610-frame Kokoro review found no face/interior, tongue/interior or tongue/gum surface intersections. Intended tooth-root and gum/cavity overlap provides attachment; the cavity has an intentional open lip rim. Live visual review is still required.
+
+## Oral occlusion seal
+The original avatar has seven non-mouth boundary loops (neck, both ears, nostrils and eyes). A depth-only indexed copy closes these using the existing morphing vertices, leaving the actual mouth rim open. The visible face mesh, its materials, and the original GLB are unchanged. The depth-only mask is applied after drawing the visible face and before drawing oral geometry, so it does not hide the optional neural brain or pupils.
+
+## Eye and expression preview
+The original pupil discs retain wireframe and point-cloud rendering with a steady soft teal accent, no opaque eyeballs and no eye colour cycling. Eyelid depth masking, coordinated small gaze changes and complete blinks remain. A bounded expression overlay uses the original bilateral MouthSmile and CheekSquint targets independently of the phoneme timeline. Corner motion is reduced during contact sounds, rounded vowels, wide stretches and large jaw openings; jaw, lip closure, tongue, teeth and cavity controls are unchanged.
+
+## Emoji expression and mesh sclera preview
+Subtle muted teal wireframe/point-cloud sclera sit behind the original iris mesh. An iris depth pass keeps the whites from crossing the iris, and the existing eyelid mask clips both. No opaque eye surfaces are visible. Emoji expression cues are extracted from the assistant's streamed text and scheduled on the audio clock; emoji remain in the chat but are not read aloud. Smile, happiness, excitement, surprise, thoughtfulness and sadness have bounded corner, cheek and brow profiles, with ramp-in/out. Joyful expressions can blend a small coordinated mouth-opening pose in speech pauses, while speech-contact constraints preserve the original lip, jaw and tongue values. Only the depth component of the cloned smile/frown morphs is reduced to 25% to prevent the corners retracting into the upper teeth. The source GLB and original mouth assets are unchanged. The automated speech-motion and desktop smoke tests cover these expression cues.
+
+## Eye aperture occlusion
+The eye depth mask seals the six non-eye openings, including the mouth. A stencil aperture follows each actual eyelid rim and limits both pupil and sclera rendering to those visible openings. The oral pass resets only depth before drawing its independently sealed head mask, preserving the already-rendered eyes. Default camera elevation is 0.18 at a distance of 1.8, about 5.7 degrees above level.
+
+## Terminal emoji expressions
+Ordinary smile, excitement, surprise, thoughtful and sad cues keep a closed resting mouth. Beaming emojis and :D use a separate shallow-jaw, lifted-upper-lip grin instead of the EE speech pose, with a retracted tongue and dental/gum/cavity jaw tracking. The tongue mesh is hidden during the held grin, but normal phoneme-driven tongue articulation is preserved during speech. Geometry review: 3,786 samples, zero detected unwanted surface intersections; GPU test confirms visible teeth in the grin.
+
+## Wink cue
+The 😉 emoji uses its own single left-eye close, hold and reopen envelope on the speech audio clock. Automatic bilateral blinking is suppressed during the 600 ms wink window. Both pupil and sclera visibility and pupil depth masks follow their respective eyelid. A modest asymmetric closed-mouth smile accompanies the wink; speech phoneme shapes remain unchanged.
+
+## Clenched grin
+😁 now has a distinct beam cue, separate from 😄 and :D. During pauses it closes the jaw, raises the lower dental arch and attached gum by a fitted 10.1 mm and retracts them 1 mm; the cavity rim follows the closure. The incisor vertical gap is approximately 0.2 mm, without intersecting tooth surfaces. The tongue stays retracted and hidden. No closure offset is applied to active phonemes. Blender clearance review: 671 samples, no unwanted surface intersections.
+
+Production UI exposes only the character appearance controls. Manual jaw, local-audio playback and character demo controls are removed; the automated rig validation and local Blender review files remain available for development.
