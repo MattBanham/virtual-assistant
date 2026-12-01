@@ -69,7 +69,7 @@ App data: macOS `~/Library/Application Support/VirtualAssistant`; Windows `%LOCA
 
 Set `VA_WHISPER_DEVICE=cuda` to opt into CUDA faster-whisper where supported; CPU fallback is available. Set `VA_GPU_LAYERS=0` for CPU-only llama.cpp or adjust the layer count. `VA_CONTEXT_SIZE` defaults to 4096. `VA_SPEECH_BACKEND=portable` selects the portable speech backend on a Mac for development. English US/UK speech presets are exposed currently.
 
-The built-in procedural character requires no asset download. To use the original detailed character or a compatible custom head, supply a GLB named `AI_Assistant.glb` at the repository root. The original detailed GLB is not included pending redistribution-rights verification.
+The stage stays clear while the detailed character loads. If no character is installed, voice and text remain usable without a 3D substitute. Supply a compatible GLB named `AI_Assistant.glb` in the application data directory (or at the repository root for source development). The original detailed GLB is not included pending redistribution-rights verification.
 
 ## Privacy
 

@@ -46,8 +46,8 @@ const BLINK_OPEN_DURATION = 150;
 const BLINK_HOLD_DURATION = 60;
 let lastNeuralUpdateTime = performance.now();
 
-let fallbackAvatar = null;
-const modelUrl = 'AI_Assistant.glb'; // Try the alternative model 
+const modelUrl = 'AI_Assistant.glb';
+const characterStatus = document.getElementById("characterStatus");
 
 loader.load(modelUrl, function (gltf) {
     console.log("✅ Model Loaded Successfully!");
@@ -202,20 +202,15 @@ loader.load(modelUrl, function (gltf) {
         }
     });
 
-}, undefined, function (error) {
-    console.info("Custom GLB not found; using built-in avatar.");
-    const head = new THREE.Group();
-    const wire = new THREE.MeshBasicMaterial({color:0x418f8b,wireframe:true,transparent:true,opacity:.55});
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(.49,30,24),wire);
-    skull.scale.set(.82,1.15,.8); head.add(skull);
-    const eyes=[];
-    for(const x of [-.16,.16]){
-        const eye=new THREE.Mesh(new THREE.SphereGeometry(.042,16,12),new THREE.MeshBasicMaterial({color:0x92ffe4}));
-        eye.position.set(x,.10,.365);head.add(eye);eyes.push(eye);
+    characterStatus.hidden = true;
+}, function (progress) {
+    if (progress.total > 0) {
+        characterStatus.textContent = "Loading character… " + Math.min(100, Math.round(progress.loaded / progress.total * 100)) + "%";
     }
-    const mouth=new THREE.Mesh(new THREE.SphereGeometry(.065,16,12),new THREE.MeshBasicMaterial({color:0x92ffe4}));
-    mouth.position.set(0,-.21,.36);mouth.scale.set(2.1,.22,.2);head.add(mouth);
-    head.position.y=.12;scene.add(head);fallbackAvatar={head,eyes,mouth};
+}, function (error) {
+    console.warn("Character asset unavailable", error);
+    characterStatus.textContent = "No character loaded. Voice and text remain available.";
+    characterStatus.hidden = false;
 });
 
 
@@ -690,9 +685,6 @@ function stopLipSync() {
 
 // Apply viseme to morph targets
 function applyViseme(visemeName, intensity = 1.0) {
-    if(fallbackAvatar){
-        fallbackAvatar.jaw=visemeName==="sil"?.22:Math.min(1,.22+intensity*.78);
-    }
     if (!facePoints || !facePoints.morphTargetDictionary) {
         console.warn("No facePoints or morphTargetDictionary available");
         return;
@@ -934,14 +926,6 @@ function animate() {
         }
     }
 
-    if(fallbackAvatar){
-        const t=frameTime/1000;
-        fallbackAvatar.head.rotation.y=Math.sin(t*.65)*.10;
-        const jaw=isPlaying?(fallbackAvatar.jaw||.22):.22;
-        fallbackAvatar.mouth.scale.y=jaw;
-        const blink=Math.max(.08,1-Math.max(currentEyeBlink.left,currentEyeBlink.right));
-        fallbackAvatar.eyes.forEach(eye=>eye.scale.y=blink);
-    }
     updateNeuralNetColors(frameTime);
     updateFaceDynamics(frameTime);
 

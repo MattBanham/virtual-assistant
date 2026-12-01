@@ -1,6 +1,6 @@
 {
   "name": "virtual-assistant",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "On-device conversational AI",
   "author": "Matthew Banham",
   "license": "Apache-2.0",
@@ -27,7 +27,8 @@
     },
     "files": [
       "desktop/**/*",
-      "package.json"
+      "package.json",
+      "assets/icon.png"
     ],
     "extraResources": [
       {
@@ -80,7 +81,8 @@
         "AppImage"
       ],
       "category": "Utility"
-    }
+    },
+    "icon": "assets/icon.png"
   },
   "engines": {
     "node": ">=26 <27"

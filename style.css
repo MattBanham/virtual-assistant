@@ -17,3 +17,5 @@
 .catalog-item button{padding:6px 10px;font-size:11px}
 #customDir{background:#19232d;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px;min-width:0;flex:1;font:inherit}
 #modelManager summary{color:var(--accent)}
+
+.character-status{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);z-index:1;color:var(--muted);font-size:13px;text-align:center;max-width:85%;pointer-events:none}.character-status[hidden]{display:none}

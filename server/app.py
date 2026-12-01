@@ -63,8 +63,8 @@ def speech_text(text):
     return unicode_regex.sub(r"\s+", " ", EMOJI.sub(" ", text)).strip()
 
 def new_vad():
-    from silero_vad import load_silero_vad
-    return load_silero_vad(onnx=True)
+    from .vad import SileroVAD
+    return SileroVAD()
 
 utterance_vad = None
 vad_lock = threading.Lock()
@@ -74,25 +74,22 @@ def validate_utterance(audio):
 
 def _validate_utterance(audio):
     global utterance_vad
-    import torch
-    from silero_vad import get_speech_timestamps
+    from .vad import speech_bounds
     if len(audio) < 4000 or not np.isfinite(audio).all() or np.max(np.abs(audio)) < .003:
         return None
     if utterance_vad is None:
         utterance_vad = new_vad()
-    spans = get_speech_timestamps(torch.from_numpy(np.asarray(audio, dtype=np.float32)), utterance_vad, sampling_rate=16000, threshold=.58, min_speech_duration_ms=220, min_silence_duration_ms=180, speech_pad_ms=180)
-    if not spans:
+    bounds = speech_bounds(utterance_vad, audio)
+    if bounds is None:
         return None
-    # Preserve brief pauses within the phrase while removing unrelated leading/trailing noise.
-    return audio[spans[0]["start"]:spans[-1]["end"]]
+    return audio[bounds[0]:bounds[1]]
 
 def vad_packet(model, carry, pcm):
-    import torch
     samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
     samples = np.concatenate((carry, samples))
     scores = []
     while len(samples) >= 512:
-        scores.append(float(model(torch.from_numpy(samples[:512]), 16000).item()))
+        scores.append(model.score(samples[:512]))
         samples = samples[512:]
     return samples, max(scores) if scores else None
 

@@ -110,7 +110,7 @@ async function prepare(){
 }
 function isLocal(url){try{return !!origin&&new URL(url).origin===origin}catch{return false}}
 function createWindow(){
-  win=new BrowserWindow({width:1280,height:850,minWidth:780,minHeight:600,backgroundColor:"#090d12",title:"Virtual Assistant",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  win=new BrowserWindow({width:1280,height:850,minWidth:780,minHeight:600,backgroundColor:"#090d12",title:"Virtual Assistant",icon:path.join(__dirname,"../assets/icon.png"),webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith("https://"))shell.openExternal(url);return {action:"deny"};});
   win.webContents.on("will-navigate",(e,url)=>{if(!isLocal(url)){e.preventDefault();if(url.startsWith("https://"))shell.openExternal(url);}});
   session.defaultSession.setPermissionCheckHandler((_wc,permission,requestingOrigin)=>permission==="media"&&isLocal(requestingOrigin));
