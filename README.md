@@ -6,6 +6,18 @@ A real-time voice assistant with an animated 3D character, local LLMs, Kokoro sp
 
 > Early preview. The MLX path has been exercised on an Apple Silicon MacBook Air. Windows and Linux adapters are implemented but must be validated on those systems before a stable release. Inference speed depends on hardware and model.
 
+## See it in action
+
+**Full desktop view** — local model selection, live response timings and phoneme-driven facial animation.
+
+![Virtual Assistant full desktop view generating and speaking a local response](docs/images/virtual-assistant-full.gif)
+
+**Floating mini view** — keep the assistant beside your work without losing the conversation.
+
+<img src="docs/images/virtual-assistant-mini.gif" alt="Virtual Assistant floating mini view thinking and speaking" width="300">
+
+Both silent loops are direct captures of the running app on an M4 MacBook Air with Qwen3 4B Instruct and Kokoro. The character shown uses locally fitted assets; the original detailed head is not bundled with the open-source code.
+
 ## Desktop preview
 
 Download the installer for your platform from a release when available: macOS DMG (Apple Silicon or Intel), Windows x64 NSIS installer, or Linux x64 AppImage. Launch Virtual Assistant from your applications menu. First launch automatically provisions a Python 3.12 environment using bundled uv, installs the appropriate inference libraries and finds or installs llama.cpp. This requires internet access and several gigabytes of disk space. Download one recommended model in the application; existing weights are reused. After installation and model downloads inference is local. Closing the app stops its own backend and language model. No browser tab or terminal is required.
